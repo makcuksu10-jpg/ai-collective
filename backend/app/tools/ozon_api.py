@@ -44,6 +44,12 @@ class OzonAPIClient:
     async def close(self):
         if self._session and not self._session.closed:
             await self._session.close()
+            self._session = None
+
+    async def reset_session(self):
+        """Сбросить сессию для пересоздания с новыми ключами"""
+        await self.close()
+        logger.info("OZON API сессия сброшена")
 
     async def _request(self, method: str, path: str, data: dict = None) -> dict:
         """Выполнить запрос к API"""
@@ -59,10 +65,35 @@ class OzonAPIClient:
                     await asyncio.sleep(2)
                     return await self._request(method, path, data)
 
-                result = await response.json()
+                # Пытаемся получить JSON ответ
+                try:
+                    result = await response.json()
+                except Exception:
+                    result = {}
 
                 if response.status >= 400:
-                    raise OzonAPIError(response.status, result.get("message", "Unknown error"))
+                    # OZON API может возвращать ошибки в разных форматах
+                    error_message = "Unknown error"
+                    
+                    if isinstance(result, dict):
+                        # Формат 1: {"message": "...", "code": "..."}
+                        if "message" in result:
+                            error_message = result["message"]
+                        # Формат 2: {"error": "..."}
+                        elif "error" in result:
+                            error_message = result["error"]
+                        # Формат 3: {"details": "..."}
+                        elif "details" in result:
+                            error_message = str(result["details"])
+                    
+                    # Специальная обработка для 403
+                    if response.status == 403:
+                        error_message = f"Доступ запрещён. Проверьте Client-Id и Api-Key. Детали: {error_message}"
+                    elif response.status == 401:
+                        error_message = f"Неавторизован. Проверьте Client-Id и Api-Key. Детали: {error_message}"
+                    
+                    logger.error(f"OZON API error {response.status}: {error_message}")
+                    raise OzonAPIError(response.status, error_message)
 
                 return result
 
@@ -217,14 +248,61 @@ class OzonAPIClient:
     # Test connection
     # ============================================
 
-    async def test_connection(self) -> bool:
-        """Проверить подключение к API"""
+    async def test_connection(self) -> dict:
+        """Проверить подключение к OZON API
+        
+        Returns:
+            dict с полями:
+            - success: bool
+            - message: str
+            - details: dict (опционально)
+        """
         try:
+            # Сбрасываем сессию чтобы использовать актуальные ключи
+            await self.reset_session()
+            
+            # Пробуем получить список товаров
             result = await self.get_product_list(limit=1)
-            return "result" in result
+            
+            # OZON API возвращает {"items": [...], "total": N, "last_id": "..."}
+            if "items" in result or "total" in result:
+                total = result.get("total", 0)
+                return {
+                    "success": True,
+                    "message": f"Подключение успешно. Товаров в системе: {total}",
+                    "details": {"total_products": total}
+                }
+            else:
+                return {
+                    "success": False,
+                    "message": "Неожиданный формат ответа от OZON API",
+                    "details": {"response": str(result)[:200]}
+                }
+                
+        except OzonAPIError as e:
+            error_msg = f"OZON API вернул ошибку {e.status_code}: {e.message}"
+            logger.error(error_msg)
+            return {
+                "success": False,
+                "message": error_msg,
+                "details": {"status_code": e.status_code, "error": e.message}
+            }
+        except aiohttp.ClientError as e:
+            error_msg = f"Ошибка сети: {str(e)}"
+            logger.error(error_msg)
+            return {
+                "success": False,
+                "message": error_msg,
+                "details": {"error_type": "network"}
+            }
         except Exception as e:
+            error_msg = f"Ошибка подключения: {str(e)}"
             logger.error(f"Connection test failed: {e}")
-            return False
+            return {
+                "success": False,
+                "message": error_msg,
+                "details": {"error_type": "unknown"}
+            }
 
 
 # Singleton
