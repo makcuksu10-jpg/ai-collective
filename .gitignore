@@ -1,5 +1,33 @@
+# Dependencies
 node_modules/
-.next/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Environment
+.env
+backend/.env
+
+# Data (generated at runtime)
+data/db/*.db
+data/logs/
+data/cache/
+data/exports/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build
 dist/
 build/
+
+# Playwright
+backend/.playwright/
+.next/
 *.log
