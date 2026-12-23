@@ -1,8 +1,12 @@
 """
 OZON AI Team — Content Agent (Агент контента)
 Генерация карточек, SEO, описания, картинки
+Работает через OZON Seller API + Playwright для парсинга
 """
 from app.agents.base import BaseAgent
+from app.tools.ozon_api import ozon_api
+from app.tools.llm_pool import llm_pool
+from app.tools.browser import browser_manager
 
 
 class ContentAgent(BaseAgent):
@@ -26,88 +30,243 @@ class ContentAgent(BaseAgent):
             return await self._generate_description(task)
         elif task_type == "generate_title":
             return await self._generate_title(task)
-        elif task_type == "generate_image":
-            return await self._generate_image(task)
         elif task_type == "optimize_card":
             return await self._optimize_card(task)
-        elif task_type == "ab_test":
-            return await self._run_ab_test(task)
+        elif task_type == "batch_optimize":
+            return await self._batch_optimize(task)
         else:
             raise ValueError(f"Неизвестный тип задачи: {task_type}")
 
     async def _generate_seo(self, task: dict) -> dict:
-        """Генерация SEO-оптимизации"""
+        """Генерация SEO-оптимизации для товара"""
+        product_id = task["params"].get("product_id")
+        
+        if not product_id:
+            raise ValueError("Не указан product_id")
+
         await self.update_progress(10)
-        await self._log("info", "Анализирую поисковые запросы...")
+        await self._log("info", f"Загружаю товар {product_id} из OZON...")
 
-        # TODO: Real implementation
-        # 1. Get search queries from OZON API / Playwright
-        # 2. Analyze with Gemini
-        # 3. Generate optimized content
+        # Получаем информацию о товаре из OZON API
+        try:
+            product_info = await ozon_api.get_product_info(product_id)
+            await self.update_progress(20)
+            await self._log("info", "Товар загружен, анализирую...")
+        except Exception as e:
+            await self._log("error", f"Ошибка загрузки товара: {e}")
+            raise
 
-        await self.update_progress(50)
-        await self._log("info", "Генерирую SEO-ключи...")
-
-        await self.update_progress(80)
-        await self._log("success", "✓ SEO-оптимизация создана")
-
-        await self.update_progress(100)
-        return {"status": "completed", "keys_found": 47}
-
-    async def _generate_description(self, task: dict) -> dict:
-        """Генерация описания"""
-        await self.update_progress(20)
-        await self._log("info", f"Генерирую описание для {task['params'].get('sku', 'SKU')}...")
-        await self.update_progress(80)
-        await self._log("success", "✓ Описание создано")
-        await self.update_progress(100)
-        return {"status": "completed", "length": 847}
-
-    async def _generate_title(self, task: dict) -> dict:
-        """Генерация заголовка"""
-        await self.update_progress(30)
-        await self._log("info", "Генерирую SEO-заголовок...")
-        await self.update_progress(90)
-        await self._log("success", "✓ Заголовок создан")
-        await self.update_progress(100)
-        return {"status": "completed"}
-
-    async def _generate_image(self, task: dict) -> dict:
-        """Генерация изображения"""
-        await self.update_progress(10)
-        await self._log("info", "Генерирую изображение...")
-        await self.update_progress(70)
-        await self._log("success", "✓ Изображение создано")
-        await self.update_progress(100)
-        return {"status": "completed", "image_url": "/data/exports/generated_img.png"}
-
-    async def _optimize_card(self, task: dict) -> dict:
-        """Полная оптимизация карточки"""
-        await self.update_progress(5)
-        await self._log("info", "Начинаю полную оптимизацию карточки...")
-
-        await self.update_progress(20)
-        await self._log("info", "Анализирую текущую карточку...")
+        # Получаем описание товара
+        try:
+            description = await ozon_api.get_product_description(product_id)
+            await self.update_progress(30)
+        except Exception as e:
+            await self._log("warning", f"Не удалось загрузить описание: {e}")
+            description = {}
 
         await self.update_progress(40)
-        await self._log("info", "Анализирую конкурентов...")
+        await self._log("info", "Генерирую SEO-ключи через LLM...")
 
-        await self.update_progress(60)
-        await self._log("info", "Генерирую оптимизированный контент...")
+        # Генерируем SEO через LLM
+        product_name = product_info.get("name", "")
+        category = product_info.get("category", "")
+        
+        seo_result = await llm_pool.generate_seo_description(
+            product_name=product_name,
+            category=category,
+            keywords=[],  # LLM сам подберёт ключи
+        )
+
+        await self.update_progress(70)
+        await self._log("info", "SEO сгенерирован, обновляю карточку...")
+
+        # Обновляем товар в OZON
+        try:
+            await ozon_api.update_product(product_id, {
+                "description": seo_result
+            })
+            await self.update_progress(100)
+            await self._log("success", f"✓ Товар {product_id} обновлён")
+        except Exception as e:
+            await self._log("error", f"Ошибка обновления товара: {e}")
+            raise
+
+        return {"status": "completed", "product_id": product_id}
+
+    async def _generate_description(self, task: dict) -> dict:
+        """Генерация описания для товара"""
+        product_id = task["params"].get("product_id")
+        
+        if not product_id:
+            raise ValueError("Не указан product_id")
+
+        await self.update_progress(20)
+        await self._log("info", f"Загружаю товар {product_id}...")
+
+        product_info = await ozon_api.get_product_info(product_id)
+        
+        await self.update_progress(50)
+        await self._log("info", "Генерирую описание через LLM...")
+
+        description = await llm_pool.generate_seo_description(
+            product_name=product_info.get("name", ""),
+            category=product_info.get("category", ""),
+            keywords=[],
+        )
 
         await self.update_progress(80)
-        await self._log("info", "Обновляю карточку через API...")
+        await self._log("info", "Обновляю описание в OZON...")
+
+        await ozon_api.update_product(product_id, {
+            "description": description
+        })
 
         await self.update_progress(100)
-        await self._log("success", "✓ Карточка оптимизирована")
-        return {"status": "completed"}
+        await self._log("success", f"✓ Описание для {product_id} создано")
+        
+        return {"status": "completed", "product_id": product_id, "length": len(description)}
 
-    async def _run_ab_test(self, task: dict) -> dict:
-        """Запуск A/B теста"""
-        await self.update_progress(20)
-        await self._log("info", "Создаю варианты для A/B теста...")
+    async def _generate_title(self, task: dict) -> dict:
+        """Генерация SEO-заголовка"""
+        product_id = task["params"].get("product_id")
+        
+        if not product_id:
+            raise ValueError("Не указан product_id")
+
+        await self.update_progress(30)
+        await self._log("info", f"Загружаю товар {product_id}...")
+
+        product_info = await ozon_api.get_product_info(product_id)
+        
         await self.update_progress(60)
-        await self._log("info", "Запускаю A/B тест...")
+        await self._log("info", "Генерирую SEO-заголовок...")
+
+        title = await llm_pool.generate_product_title(
+            product_name=product_info.get("name", ""),
+            category=product_info.get("category", ""),
+            keywords=[],
+        )
+
+        await self.update_progress(90)
+        await self._log("info", "Обновляю заголовок в OZON...")
+
+        await ozon_api.update_product(product_id, {
+            "name": title
+        })
+
         await self.update_progress(100)
-        await self._log("success", "✓ A/B тест запущен: вариант A vs B")
-        return {"status": "launched", "variants": ["A", "B"]}
+        await self._log("success", f"✓ Заголовок для {product_id} обновлён")
+        
+        return {"status": "completed", "product_id": product_id}
+
+    async def _optimize_card(self, task: dict) -> dict:
+        """Полная оптимизация карточки товара"""
+        product_id = task["params"].get("product_id")
+        
+        if not product_id:
+            raise ValueError("Не указан product_id")
+
+        await self.update_progress(5)
+        await self._log("info", f"Начинаю оптимизацию карточки {product_id}...")
+
+        # Загружаем товар
+        await self.update_progress(10)
+        product_info = await ozon_api.get_product_info(product_id)
+        
+        # Парсим конкурентов через браузер
+        await self.update_progress(20)
+        await self._log("info", "Анализирую конкурентов через браузер...")
+        
+        try:
+            competitor_data = await browser_manager.get_competitor_prices(
+                f"https://www.ozon.ru/product/{product_id}/"
+            )
+            await self._log("info", f"Найдено {len(competitor_data.get('competitors', []))} конкурентов")
+        except Exception as e:
+            await self._log("warning", f"Не удалось загрузить конкурентов: {e}")
+            competitor_data = {"competitors": []}
+
+        # Анализируем с помощью LLM
+        await self.update_progress(40)
+        await self._log("info", "Анализирую карточку с помощью LLM...")
+        
+        analysis = await llm_pool.analyze_competitor(
+            competitor_data=competitor_data,
+            our_product=product_info
+        )
+
+        # Генерируем оптимизированный контент
+        await self.update_progress(60)
+        await self._log("info", "Генерирую оптимизированный контент...")
+        
+        optimized_description = await llm_pool.generate_seo_description(
+            product_name=product_info.get("name", ""),
+            category=product_info.get("category", ""),
+            keywords=[],
+        )
+
+        # Обновляем карточку
+        await self.update_progress(80)
+        await self._log("info", "Обновляю карточку в OZON...")
+        
+        await ozon_api.update_product(product_id, {
+            "description": optimized_description
+        })
+
+        await self.update_progress(100)
+        await self._log("success", f"✓ Карточка {product_id} оптимизирована")
+        
+        return {"status": "completed", "product_id": product_id}
+
+    async def _batch_optimize(self, task: dict) -> dict:
+        """Массовая оптимизация карточек"""
+        category_id = task["params"].get("category_id")
+        limit = task["params"].get("limit", 10)
+        
+        await self.update_progress(5)
+        await self._log("info", f"Загружаю товары категории {category_id}...")
+
+        # Получаем список товаров
+        products = await ozon_api.get_product_list(limit=limit)
+        items = products.get("items", [])
+        
+        await self.update_progress(10)
+        await self._log("info", f"Загружено {len(items)} товаров")
+
+        optimized_count = 0
+        for idx, item in enumerate(items):
+            product_id = item.get("product_id")
+            if not product_id:
+                continue
+
+            progress = 10 + int((idx / len(items)) * 90)
+            await self.update_progress(progress)
+            await self._log("info", f"Оптимизирую товар {idx + 1}/{len(items)}: {product_id}")
+
+            try:
+                # Получаем информацию о товаре
+                product_info = await ozon_api.get_product_info(product_id)
+                
+                # Генерируем описание
+                description = await llm_pool.generate_seo_description(
+                    product_name=product_info.get("name", ""),
+                    category=product_info.get("category", ""),
+                    keywords=[],
+                )
+                
+                # Обновляем товар
+                await ozon_api.update_product(product_id, {
+                    "description": description
+                })
+                
+                optimized_count += 1
+                await self._log("success", f"✓ Товар {product_id} оптимизирован")
+                
+            except Exception as e:
+                await self._log("error", f"Ошибка оптимизации {product_id}: {e}")
+                continue
+
+        await self.update_progress(100)
+        await self._log("success", f"✓ Оптимизировано {optimized_count}/{len(items)} товаров")
+        
+        return {"status": "completed", "optimized": optimized_count, "total": len(items)}
