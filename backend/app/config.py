@@ -15,8 +15,10 @@ class Settings(BaseSettings):
     ozon_client_id: str = ""
     ozon_api_key: str = ""
     
-    # OZON Performance API (Реклама)
-    ozon_performance_api_key: str = ""
+    # OZON Performance API (Реклама) - OAuth2
+    ozon_performance_client_id: str = ""
+    ozon_performance_client_secret: str = ""
+    ozon_performance_token: str = ""  # Автоматически получаемый токен
 
     # Gemini
     gemini_api_key: str = ""

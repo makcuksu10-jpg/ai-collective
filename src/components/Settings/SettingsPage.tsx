@@ -1,11 +1,52 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
-  Settings, Key, Database, Bell, Globe, Shield,
-  Save, TestTube, Check, X, Server, Cpu
+  Key, Database, Bell, Globe, Shield,
+  Save, TestTube, Check, X, Server, Loader2,
+  AlertCircle, CheckCircle2
 } from 'lucide-react';
+
+interface ConnectionStatus {
+  success: boolean;
+  message: string;
+  testing?: boolean;
+}
+
+interface SettingsStatus {
+  ozon_seller: {
+    configured: boolean;
+    client_id: string;
+  };
+  ozon_performance: {
+    configured: boolean;
+    client_id: string;
+    token_valid: boolean;
+  };
+  gemini: {
+    configured: boolean;
+    key_preview: string;
+  };
+}
 
 export function SettingsPage() {
   const [activeSection, setActiveSection] = useState('api');
+  const [settingsStatus, setSettingsStatus] = useState<SettingsStatus | null>(null);
+
+  // Загружаем статус настроек при монтировании
+  useEffect(() => {
+    fetchSettingsStatus();
+  }, []);
+
+  const fetchSettingsStatus = async () => {
+    try {
+      const response = await fetch('/api/settings/status');
+      if (response.ok) {
+        const data = await response.json();
+        setSettingsStatus(data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch settings status:', error);
+    }
+  };
 
   const sections = [
     { id: 'api', label: 'API ключи', icon: Key },
@@ -47,7 +88,7 @@ export function SettingsPage() {
 
         {/* Content */}
         <div className="lg:col-span-3">
-          {activeSection === 'api' && <ApiSettings />}
+          {activeSection === 'api' && <ApiSettings status={settingsStatus} onRefresh={fetchSettingsStatus} />}
           {activeSection === 'database' && <DatabaseSettings />}
           {activeSection === 'notifications' && <NotificationSettings />}
           {activeSection === 'browser' && <BrowserSettings />}
@@ -58,55 +99,378 @@ export function SettingsPage() {
   );
 }
 
-function ApiSettings() {
+function ApiSettings({ status, onRefresh }: { status: SettingsStatus | null; onRefresh: () => void }) {
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-6">
-      <div className="flex items-center gap-2">
-        <Key className="w-5 h-5 text-blue-400" />
-        <h2 className="text-lg font-semibold text-white">API ключи</h2>
+    <div className="space-y-6">
+      <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-6">
+        <div className="flex items-center gap-2">
+          <Key className="w-5 h-5 text-blue-400" />
+          <h2 className="text-lg font-semibold text-white">OZON Seller API</h2>
+          {status?.ozon_seller.configured && (
+            <span className="ml-auto flex items-center gap-1.5 text-xs text-green-400">
+              <CheckCircle2 className="w-4 h-4" />
+              Настроено
+            </span>
+          )}
+        </div>
+
+        <OzonSellerForm onRefresh={onRefresh} />
       </div>
 
-      <div className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-400 mb-1.5">OZON Client ID</label>
-          <input
-            type="text"
-            className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
-            placeholder="12345"
-          />
+      <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-6">
+        <div className="flex items-center gap-2">
+          <Key className="w-5 h-5 text-purple-400" />
+          <h2 className="text-lg font-semibold text-white">OZON Performance API (Реклама)</h2>
+          {status?.ozon_performance.configured && (
+            <span className="ml-auto flex items-center gap-1.5 text-xs text-green-400">
+              <CheckCircle2 className="w-4 h-4" />
+              Настроено
+            </span>
+          )}
         </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-400 mb-1.5">OZON API Key</label>
-          <input
-            type="password"
-            className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
-            placeholder="••••••••••••••••"
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-400 mb-1.5">Google Gemini API Key</label>
-          <input
-            type="password"
-            className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
-            placeholder="AIza••••••••••••••••"
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-400 mb-1.5">Image Generation API Key (опционально)</label>
-          <input
-            type="password"
-            className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
-            placeholder="••••••••••••••••"
-          />
-        </div>
+
+        <OzonPerformanceForm onRefresh={onRefresh} />
       </div>
+
+      <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-6">
+        <div className="flex items-center gap-2">
+          <Key className="w-5 h-5 text-green-400" />
+          <h2 className="text-lg font-semibold text-white">Google Gemini API</h2>
+          {status?.gemini.configured && (
+            <span className="ml-auto flex items-center gap-1.5 text-xs text-green-400">
+              <CheckCircle2 className="w-4 h-4" />
+              Настроено
+            </span>
+          )}
+        </div>
+
+        <GeminiForm onRefresh={onRefresh} />
+      </div>
+    </div>
+  );
+}
+
+function OzonSellerForm({ onRefresh }: { onRefresh: () => void }) {
+  const [clientId, setClientId] = useState('');
+  const [apiKey, setApiKey] = useState('');
+  const [status, setStatus] = useState<ConnectionStatus | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async () => {
+    setSaving(true);
+    setStatus(null);
+    
+    try {
+      const response = await fetch('/api/settings/ozon-seller', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client_id: clientId, api_key: apiKey }),
+      });
+      
+      const data = await response.json();
+      
+      if (response.ok) {
+        setStatus({ success: true, message: data.message });
+        onRefresh();
+      } else {
+        setStatus({ success: false, message: data.detail || 'Ошибка сохранения' });
+      }
+    } catch (error) {
+      setStatus({ success: false, message: 'Ошибка подключения к серверу' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTest = async () => {
+    setStatus({ success: false, message: 'Проверяю подключение...', testing: true });
+    
+    try {
+      const response = await fetch('/api/settings/ozon-seller/test', {
+        method: 'POST',
+      });
+      
+      const data = await response.json();
+      setStatus({ success: data.success, message: data.message });
+    } catch (error) {
+      setStatus({ success: false, message: 'Ошибка подключения к серверу' });
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <label className="block text-sm font-medium text-gray-400 mb-1.5">Client ID</label>
+        <input
+          type="text"
+          value={clientId}
+          onChange={(e) => setClientId(e.target.value)}
+          className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
+          placeholder="12345"
+        />
+      </div>
+      <div>
+        <label className="block text-sm font-medium text-gray-400 mb-1.5">API Key</label>
+        <input
+          type="password"
+          value={apiKey}
+          onChange={(e) => setApiKey(e.target.value)}
+          className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
+          placeholder="••••••••••••••••"
+        />
+      </div>
+
+      {status && (
+        <div className={`p-3 rounded-lg border ${
+          status.testing ? 'bg-blue-900/20 border-blue-500/30 text-blue-400' :
+          status.success ? 'bg-green-900/20 border-green-500/30 text-green-400' :
+          'bg-red-900/20 border-red-500/30 text-red-400'
+        }`}>
+          <div className="flex items-center gap-2">
+            {status.testing ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : status.success ? (
+              <CheckCircle2 className="w-4 h-4" />
+            ) : (
+              <AlertCircle className="w-4 h-4" />
+            )}
+            <span className="text-sm">{status.message}</span>
+          </div>
+        </div>
+      )}
 
       <div className="flex items-center gap-3 pt-2">
-        <button className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-500 transition-colors flex items-center gap-2">
-          <Save className="w-4 h-4" />
+        <button
+          onClick={handleSave}
+          disabled={saving || !clientId || !apiKey}
+          className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-500 transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           Сохранить
         </button>
-        <button className="px-4 py-2 bg-gray-800 text-gray-300 text-sm rounded-lg hover:bg-gray-700 transition-colors flex items-center gap-2">
+        <button
+          onClick={handleTest}
+          disabled={!clientId || !apiKey}
+          className="px-4 py-2 bg-gray-800 text-gray-300 text-sm rounded-lg hover:bg-gray-700 transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <TestTube className="w-4 h-4" />
+          Проверить подключение
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function OzonPerformanceForm({ onRefresh }: { onRefresh: () => void }) {
+  const [clientId, setClientId] = useState('');
+  const [clientSecret, setClientSecret] = useState('');
+  const [status, setStatus] = useState<ConnectionStatus | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async () => {
+    setSaving(true);
+    setStatus(null);
+    
+    try {
+      const response = await fetch('/api/settings/ozon-performance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client_id: clientId, client_secret: clientSecret }),
+      });
+      
+      const data = await response.json();
+      
+      if (response.ok) {
+        setStatus({ success: true, message: data.message });
+        onRefresh();
+      } else {
+        setStatus({ success: false, message: data.detail || 'Ошибка сохранения' });
+      }
+    } catch (error) {
+      setStatus({ success: false, message: 'Ошибка подключения к серверу' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTest = async () => {
+    setStatus({ success: false, message: 'Проверяю подключение...', testing: true });
+    
+    try {
+      const response = await fetch('/api/settings/ozon-performance/test', {
+        method: 'POST',
+      });
+      
+      const data = await response.json();
+      setStatus({ success: data.success, message: data.message });
+    } catch (error) {
+      setStatus({ success: false, message: 'Ошибка подключения к серверу' });
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-blue-900/10 border border-blue-500/20 rounded-lg p-3 mb-4">
+        <p className="text-xs text-blue-400">
+          <strong>OAuth2 авторизация:</strong> Performance API использует Client ID и Client Secret для получения токена доступа.
+          Токен обновляется автоматически.
+        </p>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-400 mb-1.5">Client ID</label>
+        <input
+          type="text"
+          value={clientId}
+          onChange={(e) => setClientId(e.target.value)}
+          className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
+          placeholder="Ваш Client ID для Performance API"
+        />
+      </div>
+      <div>
+        <label className="block text-sm font-medium text-gray-400 mb-1.5">Client Secret</label>
+        <input
+          type="password"
+          value={clientSecret}
+          onChange={(e) => setClientSecret(e.target.value)}
+          className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
+          placeholder="Ваш Client Secret для Performance API"
+        />
+      </div>
+
+      {status && (
+        <div className={`p-3 rounded-lg border ${
+          status.testing ? 'bg-blue-900/20 border-blue-500/30 text-blue-400' :
+          status.success ? 'bg-green-900/20 border-green-500/30 text-green-400' :
+          'bg-red-900/20 border-red-500/30 text-red-400'
+        }`}>
+          <div className="flex items-center gap-2">
+            {status.testing ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : status.success ? (
+              <CheckCircle2 className="w-4 h-4" />
+            ) : (
+              <AlertCircle className="w-4 h-4" />
+            )}
+            <span className="text-sm">{status.message}</span>
+          </div>
+        </div>
+      )}
+
+      <div className="flex items-center gap-3 pt-2">
+        <button
+          onClick={handleSave}
+          disabled={saving || !clientId || !clientSecret}
+          className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-500 transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+          Сохранить
+        </button>
+        <button
+          onClick={handleTest}
+          disabled={!clientId || !clientSecret}
+          className="px-4 py-2 bg-gray-800 text-gray-300 text-sm rounded-lg hover:bg-gray-700 transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <TestTube className="w-4 h-4" />
+          Проверить подключение
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function GeminiForm({ onRefresh }: { onRefresh: () => void }) {
+  const [apiKey, setApiKey] = useState('');
+  const [status, setStatus] = useState<ConnectionStatus | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async () => {
+    setSaving(true);
+    setStatus(null);
+    
+    try {
+      const response = await fetch('/api/settings/gemini', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ api_key: apiKey }),
+      });
+      
+      const data = await response.json();
+      
+      if (response.ok) {
+        setStatus({ success: true, message: data.message });
+        onRefresh();
+      } else {
+        setStatus({ success: false, message: data.detail || 'Ошибка сохранения' });
+      }
+    } catch (error) {
+      setStatus({ success: false, message: 'Ошибка подключения к серверу' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTest = async () => {
+    setStatus({ success: false, message: 'Проверяю подключение...', testing: true });
+    
+    try {
+      const response = await fetch('/api/settings/gemini/test', {
+        method: 'POST',
+      });
+      
+      const data = await response.json();
+      setStatus({ success: data.success, message: data.message });
+    } catch (error) {
+      setStatus({ success: false, message: 'Ошибка подключения к серверу' });
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <label className="block text-sm font-medium text-gray-400 mb-1.5">API Key</label>
+        <input
+          type="password"
+          value={apiKey}
+          onChange={(e) => setApiKey(e.target.value)}
+          className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
+          placeholder="AIza••••••••••••••••"
+        />
+      </div>
+
+      {status && (
+        <div className={`p-3 rounded-lg border ${
+          status.testing ? 'bg-blue-900/20 border-blue-500/30 text-blue-400' :
+          status.success ? 'bg-green-900/20 border-green-500/30 text-green-400' :
+          'bg-red-900/20 border-red-500/30 text-red-400'
+        }`}>
+          <div className="flex items-center gap-2">
+            {status.testing ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : status.success ? (
+              <CheckCircle2 className="w-4 h-4" />
+            ) : (
+              <AlertCircle className="w-4 h-4" />
+            )}
+            <span className="text-sm">{status.message}</span>
+          </div>
+        </div>
+      )}
+
+      <div className="flex items-center gap-3 pt-2">
+        <button
+          onClick={handleSave}
+          disabled={saving || !apiKey}
+          className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-500 transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+          Сохранить
+        </button>
+        <button
+          onClick={handleTest}
+          disabled={!apiKey}
+          className="px-4 py-2 bg-gray-800 text-gray-300 text-sm rounded-lg hover:bg-gray-700 transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
           <TestTube className="w-4 h-4" />
           Проверить подключение
         </button>
