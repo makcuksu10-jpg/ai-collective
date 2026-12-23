@@ -15,7 +15,7 @@
 | 📝 **Контент** | Генерация карточек, SEO, описания, картинки, A/B тесты | Gemini Pro |
 | 📊 **Аналитик** | Продажи, ABC/XYZ анализ, тренды, прогнозы | Gemini Flash |
 | 💰 **Ценообразование** | Динамические цены, мониторинг конкурентов | Gemini Pro |
-| 📢 **Реклама** | Управление кампаниями, оптимизация ставок | Gemini Flash |
+| 📢 **Реклама** | Управление кампаниями через OZON Performance API, оптимизация ставок, бюджетов, ROI | Gemini Flash |
 | 💬 **Отзывы** | Автоответы на вопросы, обработка отзывов | Gemini Flash |
 | 🚚 **Логистика** | Остатки, поставки, прогнозирование | Gemini Pro |
 | 🔍 **Конкуренты** | Мониторинг конкурентов, бенчмаркинг | Gemini Pro |
@@ -75,8 +75,11 @@
 
 Вам понадобятся:
 1. **OZON Seller API** — [Получить в личном кабинете](https://seller.ozon.ru/app/settings/api-keys)
-2. **Google Gemini API** — [Получить бесплатно](https://makersuite.google.com/app/apikey)
-3. *(Опционально)* Image Generation API — для генерации картинок
+2. **OZON Performance API** — [Получить в разделе Реклама](https://seller.ozon.ru/app/reports) (для рекламного агента)
+3. **Google Gemini API** — [Получить бесплатно](https://makersuite.google.com/app/apikey)
+4. *(Опционально)* Image Generation API — для генерации картинок
+
+**Подробная документация по Performance API:** [docs/OZON_PERFORMANCE_API.md](docs/OZON_PERFORMANCE_API.md)
 
 ---
 
@@ -110,6 +113,7 @@ scripts\start.bat
 ```env
 OZON_CLIENT_ID=ваш_client_id
 OZON_API_KEY=ваш_api_key
+OZON_PERFORMANCE_API_KEY=ваш_performance_api_key
 GEMINI_API_KEY=ваш_gemini_api_key
 ```
 

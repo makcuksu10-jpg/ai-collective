@@ -71,10 +71,10 @@ const MOCK_AGENTS: Agent[] = [
     config: { enabled: true, schedule: '08:00-23:00', maxConcurrent: 1, priority: 9, autoRestart: true, parameters: { minMargin: 15 } }
   },
   {
-    id: 'ads-1',
+    id: 'advertising-1',
     type: 'advertising',
     name: 'Реклама',
-    description: 'Управление рекламными кампаниями, ROI',
+    description: 'Управление рекламными кампаниями через OZON Performance API',
     status: 'running',
     icon: 'Megaphone',
     color: '#EF4444',

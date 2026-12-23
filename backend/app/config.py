@@ -11,9 +11,12 @@ load_dotenv()
 
 
 class Settings(BaseSettings):
-    # OZON API
+    # OZON Seller API
     ozon_client_id: str = ""
     ozon_api_key: str = ""
+    
+    # OZON Performance API (Реклама)
+    ozon_performance_api_key: str = ""
 
     # Gemini
     gemini_api_key: str = ""

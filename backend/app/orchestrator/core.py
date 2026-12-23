@@ -31,6 +31,7 @@ class Orchestrator:
         from app.agents.content import ContentAgent
         from app.agents.analytics import AnalyticsAgent
         from app.agents.pricing import PricingAgent
+        from app.agents.advertising import AdvertisingAgent
         from app.agents.reviews import ReviewsAgent
         from app.agents.seo import SeoAgent
         from app.agents.finance import FinanceAgent
@@ -39,6 +40,7 @@ class Orchestrator:
         self.register_agent(ContentAgent())
         self.register_agent(AnalyticsAgent())
         self.register_agent(PricingAgent())
+        self.register_agent(AdvertisingAgent())
         self.register_agent(ReviewsAgent())
         self.register_agent(SeoAgent())
         self.register_agent(FinanceAgent())
