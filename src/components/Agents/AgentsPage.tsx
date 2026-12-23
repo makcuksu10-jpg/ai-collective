@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAppStore } from '../../store/useAppStore';
 import type { Agent, AgentStatus } from '../../types';
 import {
   Play, Pause, RotateCcw, Settings, ChevronDown, ChevronUp,
   Brain, FileText, BarChart3, DollarSign, Megaphone, MessageSquare,
   Truck, Search, TrendingUp, Wallet, Zap, Bot,
-  CheckCircle2, XCircle, Clock, AlertCircle, Cpu
+  Clock, Loader2, AlertCircle
 } from 'lucide-react';
 
 const iconMap: Record<string, any> = {
@@ -24,10 +24,17 @@ const statusLabels: Record<AgentStatus, { text: string; color: string }> = {
 function AgentCard({ agent }: { agent: Agent }) {
   const { toggleAgent, logs } = useAppStore();
   const [expanded, setExpanded] = useState(false);
+  const [toggling, setToggling] = useState(false);
 
   const Icon = iconMap[agent.icon] || Brain;
   const status = statusLabels[agent.status];
   const agentLogs = logs.filter(l => l.agentId === agent.id).slice(0, 8);
+
+  const handleToggle = async () => {
+    setToggling(true);
+    await toggleAgent(agent.id);
+    setToggling(false);
+  };
 
   return (
     <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden hover:border-gray-700 transition-colors">
@@ -51,15 +58,22 @@ function AgentCard({ agent }: { agent: Agent }) {
           </div>
           <div className="flex items-center gap-1">
             <button
-              onClick={() => toggleAgent(agent.id)}
-              className={`p-1.5 rounded-lg transition-colors ${
+              onClick={handleToggle}
+              disabled={toggling}
+              className={`p-1.5 rounded-lg transition-colors disabled:opacity-50 ${
                 agent.status === 'running'
                   ? 'bg-yellow-500/10 text-yellow-400 hover:bg-yellow-500/20'
                   : 'bg-green-500/10 text-green-400 hover:bg-green-500/20'
               }`}
               title={agent.status === 'running' ? 'Приостановить' : 'Запустить'}
             >
-              {agent.status === 'running' ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+              {toggling ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : agent.status === 'running' ? (
+                <Pause className="w-4 h-4" />
+              ) : (
+                <Play className="w-4 h-4" />
+              )}
             </button>
             <button
               className="p-1.5 rounded-lg bg-gray-800 text-gray-400 hover:bg-gray-700 hover:text-gray-200 transition-colors"
@@ -159,8 +173,16 @@ function AgentCard({ agent }: { agent: Agent }) {
 }
 
 export function AgentsPage() {
-  const { agents } = useAppStore();
+  const { agents, loadingAgents, fetchAgents } = useAppStore();
   const [filter, setFilter] = useState<'all' | AgentStatus>('all');
+
+  useEffect(() => {
+    fetchAgents();
+    
+    // Обновление каждые 10 секунд
+    const interval = setInterval(fetchAgents, 10000);
+    return () => clearInterval(interval);
+  }, [fetchAgents]);
 
   const filteredAgents = filter === 'all'
     ? agents
@@ -173,6 +195,17 @@ export function AgentsPage() {
     paused: agents.filter(a => a.status === 'paused').length,
     error: agents.filter(a => a.status === 'error').length,
   };
+
+  if (loadingAgents && agents.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-96">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-blue-500/30 border-t-blue-500 rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-gray-400">Загрузка агентов...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -215,13 +248,27 @@ export function AgentsPage() {
       </div>
 
       {/* Agent Cards Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {filteredAgents.map((agent) => (
-          <AgentCard key={agent.id} agent={agent} />
-        ))}
-      </div>
+      {agents.length === 0 ? (
+        <div className="bg-yellow-900/20 border border-yellow-500/30 rounded-xl p-6">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="w-6 h-6 text-yellow-400 flex-shrink-0 mt-0.5" />
+            <div>
+              <h3 className="text-lg font-semibold text-yellow-400 mb-2">Агенты не загружены</h3>
+              <p className="text-gray-300">
+                Убедитесь что backend запущен и API ключи настроены в разделе "Настройки".
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {filteredAgents.map((agent) => (
+            <AgentCard key={agent.id} agent={agent} />
+          ))}
+        </div>
+      )}
 
-      {filteredAgents.length === 0 && (
+      {filteredAgents.length === 0 && agents.length > 0 && (
         <div className="text-center py-12">
           <Bot className="w-12 h-12 text-gray-600 mx-auto mb-3" />
           <p className="text-gray-400">Нет агентов с выбранным статусом</p>

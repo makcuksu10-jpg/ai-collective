@@ -1,7 +1,54 @@
 # 🤖 OZON AI Team — ИИ-коллектив для маркетплейса
 
-Система ИИ-агентов для автоматизации работы с маркетплейсом OZON.  
+Автоматизированная система ИИ-агентов для управления маркетплейсом OZON.  
 Разработано для компании **Замок 31** (Белгород).
+
+---
+
+## 🚀 Быстрый старт
+
+### 1. Запуск системы
+
+**Windows:**
+```bash
+start.bat
+```
+
+**Linux/Mac:**
+```bash
+chmod +x start.sh
+./start.sh
+```
+
+Скрипт автоматически:
+- ✅ Создаст виртуальное окружение Python
+- ✅ Установит все зависимости
+- ✅ Запустит Backend (порт 8000)
+- ✅ Запустит Frontend (порт 5173)
+
+### 2. Открыть панель
+
+Перейдите на **http://localhost:5173**
+
+**Логин:** `admin`  
+**Пароль:** `ozon2024`
+
+### 3. Настроить API ключи
+
+Перейдите в **"Настройки"** → **"API ключи"** и заполните:
+
+#### OZON Seller API
+- **Client ID** — из [Кабинета продавца](https://seller.ozon.ru/app/settings/api-keys)
+- **API Key** — из [Кабинета продавца](https://seller.ozon.ru/app/settings/api-keys)
+
+#### OZON Performance API (Реклама)
+- **Client ID** — из раздела "Реклама" → "API"
+- **Client Secret** — из раздела "Реклама" → "API"
+
+#### Google Gemini API
+- **API Key** — получить бесплатно на https://makersuite.google.com/app/apikey
+
+Нажмите **"Проверить подключение"** для каждого API.
 
 ---
 
@@ -9,34 +56,25 @@
 
 ### 🤖 Агенты системы
 
-| Агент | Задачи | LLM |
+| Агент | Задачи | API |
 |-------|--------|-----|
-| 🧠 **Оркестратор** | Координация всех агентов, распределение задач | Gemini Pro |
-| 📝 **Контент** | Генерация карточек, SEO, описания, картинки, A/B тесты | Gemini Pro |
-| 📊 **Аналитик** | Продажи, ABC/XYZ анализ, тренды, прогнозы | Gemini Flash |
-| 💰 **Ценообразование** | Динамические цены, мониторинг конкурентов | Gemini Pro |
-| 📢 **Реклама** | Управление кампаниями через OZON Performance API, оптимизация ставок, бюджетов, ROI | Gemini Flash |
-| 💬 **Отзывы** | Автоответы на вопросы, обработка отзывов | Gemini Flash |
-| 🚚 **Логистика** | Остатки, поставки, прогнозирование | Gemini Pro |
-| 🔍 **Конкуренты** | Мониторинг конкурентов, бенчмаркинг | Gemini Pro |
-| 📈 **SEO** | Позиции в поиске, ключевые слова | Gemini Flash |
-| 💵 **Финансы** | P&L, юнит-экономика, комиссии | Gemini Pro |
+| 🧠 **Оркестратор** | Координация всех агентов | — |
+| 📝 **Контент** | Генерация карточек, SEO, описания | OZON Seller API + Gemini |
+| 📊 **Аналитик** | Продажи, ABC/XYZ анализ, тренды | OZON Seller API + Gemini |
+| 💰 **Ценообразование** | Динамические цены, мониторинг | OZON Seller API + Playwright |
+| 📢 **Реклама** | Управление кампаниями, оптимизация | **OZON Performance API** + Gemini |
+| 💬 **Отзывы** | Автоответы на вопросы, обработка отзывов | OZON Seller API + Gemini |
+| 🚚 **Логистика** | Остатки, поставки, прогнозирование | OZON Seller API + Gemini |
+| 🔍 **Конкуренты** | Мониторинг конкурентов, бенчмаркинг | **Playwright** + Gemini |
+| 📈 **SEO** | Позиции в поиске, ключевые слова | **Playwright** + OZON API + Gemini |
+| 💵 **Финансы** | P&L, юнит-экономика, комиссии | OZON Seller API + Gemini |
 
 ### 🖥️ Панель управления
 
-- **Дашборд** — обзор продаж, статус агентов, live-логи
-- **Управление агентами** — запуск/пауза, настройка, мониторинг в реальном времени
-- **Отчёты** — детальные отчёты по каждому агенту, экспорт PDF/Excel
-- **Настройки** — API ключи, база данных, уведомления, браузер
-
-### 🔧 Технические возможности
-
-- Real-time обновления через WebSocket
-- OZON Seller API интеграция
-- Playwright для задач без API (парсинг, Premium-функции)
-- Локальная база данных SQLite
-- Полное логирование всех действий
-- JWT авторизация
+- **Дашборд** — обзор продаж, статус агентов, live-логи в реальном времени
+- **Управление агентами** — запуск/пауза, настройка, мониторинг
+- **Отчёты** — детальные отчёты по каждому агенту
+- **Настройки** — API ключи, проверка подключения
 
 ---
 
@@ -47,124 +85,61 @@
 - Vite (сборка)
 - Tailwind CSS 4 (стилизация)
 - Recharts (графики)
-- Framer Motion (анимации)
 - Zustand (state management)
-- Socket.io-client (WebSocket)
 
 ### Backend
 - Python 3.11+
 - FastAPI (веб-фреймворк)
 - SQLAlchemy + SQLite (база данных)
-- Playwright (автоматизация браузера)
-- Google Gemini API (LLM)
-- structlog (логирование)
+- **Playwright** (автоматизация браузера для парсинга seller.ozon.ru)
+- **OZON Seller API** (товары, заказы, аналитика)
+- **OZON Performance API** (реклама, кампании)
+- **Google Gemini API** (LLM для генерации контента)
 
 ---
 
-## 📦 Установка
+## 📦 Установка вручную
+
+Если скрипт запуска не работает, установите вручную:
 
 ### Системные требования
-
-- **ОС:** Windows 10/11
+- **ОС:** Windows 10/11, Linux, macOS
 - **Python:** 3.11+
 - **Node.js:** 20+
 - **RAM:** 16 GB (рекомендуется)
 - **CPU:** 2+ ядра
 
-### API ключи
-
-Вам понадобятся:
-1. **OZON Seller API** — [Получить в личном кабинете](https://seller.ozon.ru/app/settings/api-keys)
-2. **OZON Performance API** — [Получить в разделе Реклама](https://seller.ozon.ru/app/reports) (для рекламного агента)
-3. **Google Gemini API** — [Получить бесплатно](https://makersuite.google.com/app/apikey)
-4. *(Опционально)* Image Generation API — для генерации картинок
-
-**Подробная документация по Performance API:** [docs/OZON_PERFORMANCE_API.md](docs/OZON_PERFORMANCE_API.md)
-
----
-
-## 🚀 Быстрый запуск
-
-### 1. Клонировать / скачать проект
+### Шаги установки
 
 ```bash
-# Если из git
-git clone <repository-url>
-cd ozon-ai-team
-```
+# 1. Установить Python зависимости
+cd backend
+python -m venv venv
 
-### 2. Запустить скрипт установки
+# Windows
+venv\Scripts\activate
+# Linux/Mac
+source venv/bin/activate
 
-**Windows:**
-```cmd
-scripts\start.bat
-```
+pip install -r requirements.txt
 
-Скрипт автоматически:
-- Создаст виртуальное окружение Python
-- Установит все зависимости
-- Создаст файл `.env` из шаблона
-- Запустит Backend и Frontend
+# 2. Установить Playwright (для парсинга)
+playwright install chromium
 
-### 3. Настроить API ключи
+# 3. Установить npm пакеты
+cd ..
+npm install
 
-Откройте `backend/.env` и заполните:
+# 4. Создать .env файл
+cp backend/.env.example backend/.env
+# Отредактировать backend/.env и заполнить API ключи
 
-```env
-OZON_CLIENT_ID=ваш_client_id
-OZON_API_KEY=ваш_api_key
-OZON_PERFORMANCE_API_KEY=ваш_performance_api_key
-GEMINI_API_KEY=ваш_gemini_api_key
-```
+# 5. Запустить Backend
+cd backend
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
-### 4. Открыть панель
-
-Перейдите на **http://localhost:5173**
-
-**Логин:** `admin`  
-**Пароль:** `ozon2024`
-
----
-
-## 📁 Структура проекта
-
-```
-ozon-ai-team/
-├── src/                          # Frontend (React)
-│   ├── components/
-│   │   ├── Auth/                 # Страница входа
-│   │   ├── Dashboard/            # Дашборд
-│   │   ├── Agents/               # Панель агентов
-│   │   ├── Reports/              # Отчёты
-│   │   └── Settings/             # Настройки
-│   ├── store/                    # Zustand store
-│   ├── types/                    # TypeScript типы
-│   └── App.tsx                   # Главный компонент
-│
-├── backend/                      # Backend (Python)
-│   ├── app/
-│   │   ├── agents/               # ИИ-агенты
-│   │   ├── orchestrator/         # Оркестратор
-│   │   ├── api/                  # REST + WebSocket API
-│   │   ├── core/                 # Ядро (event bus, logger)
-│   │   ├── database/             # Модели БД
-│   │   ├── tools/                # OZON API, Playwright, LLM
-│   │   └── main.py               # Точка входа
-│   ├── requirements.txt
-│   └── .env.example
-│
-├── data/                         # Данные (не в git)
-│   ├── db/                       # SQLite
-│   ├── logs/                     # Логи
-│   ├── cache/                    # Кэш
-│   └── exports/                  # Экспорты
-│
-├── scripts/
-│   ├── start.bat                 # Запуск на Windows
-│   └── start.sh                  # Запуск на Linux/Mac
-│
-├── ARCHITECTURE.md               # Полная архитектура
-└── README.md                     # Этот файл
+# 6. В другом терминале запустить Frontend
+npm run dev
 ```
 
 ---
@@ -175,18 +150,23 @@ ozon-ai-team/
 - `POST /api/auth/login` — Авторизация
 
 ### Dashboard
-- `GET /api/dashboard/stats` — Статистика
-- `GET /api/dashboard/events` — События
+- `GET /api/dashboard/stats` — Статистика (реальные данные из OZON)
+- `GET /api/dashboard/events` — События и логи
 
 ### Agents
-- `GET /api/agents/` — Список агентов
-- `GET /api/agents/{id}` — Статус агента
+- `GET /api/agents/` — Список агентов и их статус
+- `GET /api/agents/{id}` — Статус конкретного агента
 - `POST /api/agents/{id}/action` — Управление (start/stop/pause)
-- `POST /api/agents/task` — Назначить задачу
+- `POST /api/agents/task` — Назначить задачу агенту
 
-### Reports
-- `GET /api/reports/` — Отчёты
-- `GET /api/reports/summary` — Сводка
+### Settings
+- `POST /api/settings/ozon-seller` — Сохранить OZON Seller ключи
+- `POST /api/settings/ozon-seller/test` — Проверить подключение
+- `POST /api/settings/ozon-performance` — Сохранить Performance ключи
+- `POST /api/settings/ozon-performance/test` — Проверить подключение
+- `POST /api/settings/gemini` — Сохранить Gemini ключ
+- `POST /api/settings/gemini/test` — Проверить подключение
+- `GET /api/settings/status` — Статус всех настроек
 
 ### WebSocket
 - `ws://localhost:8000/ws` — Real-time обновления
@@ -203,155 +183,218 @@ ozon-ai-team/
 2. Нажмите ▶️ для запуска нужного агента
 3. Наблюдайте за live-логами в реальном времени
 
-### Назначение задач
+### Примеры задач
 
-Через API:
+#### Content Agent — Оптимизация карточки
+```json
+POST /api/agents/task
+{
+  "agent_id": "content-1",
+  "task_type": "optimize_card",
+  "description": "Оптимизация карточки товара",
+  "params": {
+    "product_id": 123456
+  }
+}
+```
+
+#### Analytics Agent — ABC-анализ
+```json
+POST /api/agents/task
+{
+  "agent_id": "analytics-1",
+  "task_type": "abc_analysis",
+  "description": "ABC-анализ ассортимента",
+  "params": {
+    "days": 30
+  }
+}
+```
+
+#### SEO Agent — Проверка позиций
+```json
+POST /api/agents/task
+{
+  "agent_id": "seo-1",
+  "task_type": "check_positions",
+  "description": "Проверка позиций товара",
+  "params": {
+    "product_id": 123456,
+    "keywords": ["кроссовки мужские", "кроссовки nike"]
+  }
+}
+```
+
+#### Reviews Agent — Массовая обработка вопросов
+```json
+POST /api/agents/task
+{
+  "agent_id": "reviews-1",
+  "task_type": "batch_answer",
+  "description": "Ответить на все новые вопросы",
+  "params": {
+    "limit": 20
+  }
+}
+```
+
+---
+
+## 🌐 Браузер для парсинга
+
+Некоторые агенты используют **Playwright** для парсинга данных напрямую с seller.ozon.ru:
+
+- **SEO Agent** — парсинг поисковой выдачи для отслеживания позиций
+- **Competitor Agent** — мониторинг цен и ассортимента конкурентов
+- **Content Agent** — анализ карточек конкурентов
+
+### Настройка браузера
+
+1. Установите Playwright:
 ```bash
-curl -X POST http://localhost:8000/api/agents/task \
-  -H "Content-Type: application/json" \
-  -d '{
-    "agent_id": "content-1",
-    "task_type": "generate_seo",
-    "description": "SEO-оптимизация категории Электроника",
-    "params": {"category_id": 5, "count": 15}
-  }'
+cd backend
+venv\Scripts\activate  # или source venv/bin/activate
+playwright install chromium
 ```
 
-### Получение отчётов
-
-1. Откройте вкладку **"Отчёты"**
-2. Выберите агента и период
-3. Нажмите **"Экспорт PDF"** или **"Экспорт Excel"**
+2. (Опционально) Добавьте cookies OZON для доступа к Premium-функциям:
+   - Откройте seller.ozon.ru в браузере
+   - Скопируйте cookies
+   - Вставьте в настройках: **Настройки** → **Браузер** → **Cookies OZON**
 
 ---
 
-## ⚙️ Конфигурация
+## 📊 Как это работает
 
-### Ограничение ресурсов
+### Поток данных
 
-В `backend/.env`:
-```env
-MAX_CONCURRENT_AGENTS=3  # Макс. одновременных агентов
+```
+1. Пользователь → [Задача через UI или API]
+2. Orchestrator → [Проверка ресурсов, приоритет]
+3. Agent → [Выполнение задачи]
+   ├─ OZON Seller API → Получение данных
+   ├─ Playwright → Парсинг seller.ozon.ru
+   ├─ Gemini LLM → Генерация контента/анализ
+   └─ OZON Performance API → Управление рекламой
+4. Agent → [Обновление данных в OZON]
+5. Event Bus → [Real-time обновление UI]
+6. Frontend → [Отображение результатов]
 ```
 
-Рекомендуется 2-3 для вашей конфигурации (2 ядра / 16 GB RAM).
+### Пример: SEO-оптимизация карточки
 
-### Уровень логирования
-
-```env
-LOG_LEVEL=INFO  # DEBUG | INFO | WARNING | ERROR
 ```
-
-### Браузер (Playwright)
-
-Для задач без API (парсинг конкурентов, Premium-функции):
-```env
-BROWSER_HEADLESS=true
-OZON_COOKIES=ваши_cookies_ozon
+1. Content Agent получает задачу: оптимизировать товар #123456
+2. Загружает информацию о товаре через OZON Seller API
+3. Парсит конкурентов через Playwright (seller.ozon.ru)
+4. Анализирует с помощью Gemini LLM
+5. Генерирует оптимизированное описание
+6. Обновляет карточку через OZON Seller API
+7. Логирует результат в реальном времени
 ```
 
 ---
 
-## 📊 Мониторинг
+## 🔐 Безопасность
 
-### Логи
+- ✅ API ключи хранятся в `.env` (не в коде)
+- ✅ JWT авторизация для панели
+- ✅ Локальное хранение всех данных
+- ✅ Полное логирование всех действий агентов
+- ✅ Rate limiting для API запросов
 
-Все логи сохраняются в `data/logs/` в структурированном формате.
+---
 
-### Метрики
+## ⚡ Оптимизация под слабое железо
 
-- Статус каждого агента (running/idle/paused/error)
-- Количество выполненных задач
-- Количество ошибок
-- Прогресс текущей задачи
-- Использование LLM
-
-### Уведомления
-
-Настройте в разделе **"Настройки → Уведомления"**:
-- Telegram (скоро)
-- Email (скоро)
-- Критические остатки
-- Ошибки агентов
+Учитывая 2 ядра / 16GB RAM:
+- Все LLM через API (не локально)
+- Async/await везде — неблокирующие операции
+- Ограничение параллелизма — max 3 агента одновременно
+- Playwright headless — без GUI браузера
+- SQLite WAL mode — лучшая производительность
+- Кэширование — in-memory + SQLite
+- Batch processing — обработка пачками
 
 ---
 
 ## 🐛 Troubleshooting
 
 ### Backend не запускается
-
 ```bash
 cd backend
-python -m venv venv
-venv\Scripts\activate  # Windows
+venv\Scripts\activate
 pip install -r requirements.txt
-uvicorn app.main:app --reload
-```
-
-### Frontend не запускается
-
-```bash
-npm install
-npm run dev
+playwright install chromium
 ```
 
 ### Ошибка подключения к OZON API
-
-Проверьте в `backend/.env`:
-- `OZON_CLIENT_ID` — ваш Client ID
-- `OZON_API_KEY` — ваш API Key
-- Ключи действительны
+- Проверьте ключи в настройках
+- Убедитесь что ключи действительны
+- Проверьте что backend запущен
 
 ### Playwright не работает
-
 ```bash
 cd backend
 venv\Scripts\activate
 playwright install chromium
 ```
 
----
-
-## 📈 Roadmap
-
-### Этап 1: Инфраструктура ✅
-- [x] Backend: FastAPI + WebSocket + SQLite
-- [x] Frontend: Dashboard + Auth
-- [x] Base Agent class
-- [x] Orchestrator (базовый)
-- [x] Логирование
-
-### Этап 2: Первые агенты 🚧
-- [ ] Content Agent (реальная генерация через Gemini)
-- [ ] Analytics Agent (реальная аналитика через OZON API)
-- [ ] Reviews Agent (реальные автоответы)
-- [ ] Панель управления агентами (улучшения)
-- [ ] Real-time логи (WebSocket)
-
-### Этап 3: Расширение
-- [ ] Pricing Agent
-- [ ] SEO Agent
-- [ ] Competitor Agent (Playwright)
-- [ ] Finance Agent
-- [ ] Система отчётов (реальные данные)
-
-### Этап 4: Продвинутые функции
-- [ ] Advertising Agent
-- [ ] Logistics Agent
-- [ ] A/B тестирование
-- [ ] Генерация картинок
-- [ ] Экспорт отчётов (PDF/Excel)
-- [ ] Уведомления (Telegram)
+### Frontend не загружается
+```bash
+npm install
+npm run dev
+```
 
 ---
 
-## 🔐 Безопасность
+## 📁 Структура проекта
 
-- API ключи хранятся только в `.env` (не в коде)
-- JWT авторизация для панели
-- Локальное хранение всех данных
-- Полное логирование действий агентов
-- Rate limiting для API запросов
+```
+ozon-ai-team/
+├── src/                          # Frontend (React)
+│   ├── components/
+│   │   ├── Auth/                 # Страница входа
+│   │   ├── Dashboard/            # Дашборд (реальные данные)
+│   │   ├── Agents/               # Панель агентов (реальные данные)
+│   │   ├── Reports/              # Отчёты (реальные данные)
+│   │   └── Settings/             # Настройки API
+│   ├── store/                    # Zustand store
+│   ├── types/                    # TypeScript типы
+│   └── App.tsx
+│
+├── backend/                      # Backend (Python)
+│   ├── app/
+│   │   ├── agents/               # ИИ-агенты (реальные API вызовы)
+│   │   │   ├── content.py        # OZON API + Playwright + Gemini
+│   │   │   ├── analytics.py      # OZON API + Gemini
+│   │   │   ├── pricing.py        # OZON API + Playwright
+│   │   │   ├── advertising.py    # OZON Performance API + Gemini
+│   │   │   ├── reviews.py        # OZON API + Gemini
+│   │   │   ├── seo.py            # Playwright + OZON API + Gemini
+│   │   │   └── finance.py        # OZON API + Gemini
+│   │   ├── orchestrator/         # Оркестратор
+│   │   ├── api/                  # REST + WebSocket API
+│   │   ├── core/                 # Ядро (event bus, logger)
+│   │   ├── database/             # Модели БД
+│   │   └── tools/                # Инструменты
+│   │       ├── ozon_api.py       # OZON Seller API клиент
+│   │       ├── ozon_performance.py  # OZON Performance API клиент
+│   │       ├── browser.py        # Playwright для парсинга
+│   │       └── llm_pool.py       # Gemini LLM
+│   ├── requirements.txt
+│   └── .env.example
+│
+├── data/                         # Данные (не в git)
+│   ├── db/                       # SQLite
+│   ├── logs/                     # Логи
+│   └── exports/                  # Экспорты
+│
+├── start.bat                     # Запуск на Windows
+├── start.sh                      # Запуск на Linux/Mac
+├── README.md
+└── ARCHITECTURE.md
+```
 
 ---
 
@@ -361,11 +404,5 @@ playwright install chromium
 
 ---
 
-## 👥 Контакты
-
-По вопросам разработки и поддержки обращайтесь к команде разработки.
-
----
-
-**Версия:** 0.1.0  
+**Версия:** 1.0.0  
 **Последнее обновление:** 2025
