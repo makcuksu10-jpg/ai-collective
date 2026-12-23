@@ -1,5 +1,5 @@
 """
-OZON AI Team — OZON Performance API Client
+OZON AI Team — OZON Performance API Client (OAuth2)
 API для управления рекламными кампаниями
 Документация: https://docs.ozon.ru/api/performance/
 """
@@ -12,6 +12,7 @@ from app.core.logger import get_logger
 logger = get_logger("tools.ozon_performance")
 
 OZON_PERFORMANCE_API_BASE = "https://api-performance.ozon.ru"
+OZON_PERFORMANCE_AUTH_URL = "https://api-performance.ozon.ru/api/client/token"
 
 
 class OzonPerformanceAPIError(Exception):
@@ -23,22 +24,19 @@ class OzonPerformanceAPIError(Exception):
 
 
 class OzonPerformanceClient:
-    """Клиент OZON Performance API для управления рекламой"""
+    """Клиент OZON Performance API с OAuth2 авторизацией"""
 
     def __init__(self):
-        self.client_id = settings.ozon_client_id
-        self.performance_api_key = settings.ozon_performance_api_key
+        self.client_id = settings.ozon_performance_client_id
+        self.client_secret = settings.ozon_performance_client_secret
+        self._access_token: Optional[str] = settings.ozon_performance_token or None
+        self._token_expires_at: Optional[datetime] = None
         self.base_url = OZON_PERFORMANCE_API_BASE
         self._session: Optional[aiohttp.ClientSession] = None
 
     async def _get_session(self) -> aiohttp.ClientSession:
         if self._session is None or self._session.closed:
             self._session = aiohttp.ClientSession(
-                headers={
-                    "Client-Id": self.client_id,
-                    "Api-Key": self.performance_api_key,
-                    "Content-Type": "application/json",
-                },
                 timeout=aiohttp.ClientTimeout(total=30),
             )
         return self._session
@@ -47,18 +45,97 @@ class OzonPerformanceClient:
         if self._session and not self._session.closed:
             await self._session.close()
 
+    async def _ensure_token(self):
+        """Получить или обновить OAuth2 токен"""
+        # Проверяем есть ли токен и не истёк ли он
+        if self._access_token and self._token_expires_at:
+            if datetime.utcnow() < self._token_expires_at - timedelta(minutes=5):
+                return  # Токен действителен
+
+        # Получаем новый токен
+        await self._get_access_token()
+
+    async def _get_access_token(self) -> str:
+        """Получить OAuth2 токен через Client Credentials"""
+        if not self.client_id or not self.client_secret:
+            raise OzonPerformanceAPIError(
+                401,
+                "Не указаны Client ID или Client Secret для Performance API"
+            )
+
+        session = await self._get_session()
+
+        try:
+            # OAuth2 Client Credentials flow
+            async with session.post(
+                OZON_PERFORMANCE_AUTH_URL,
+                json={
+                    "client_id": self.client_id,
+                    "client_secret": self.client_secret,
+                    "grant_type": "client_credentials",
+                }
+            ) as response:
+                if response.status != 200:
+                    error_text = await response.text()
+                    raise OzonPerformanceAPIError(
+                        response.status,
+                        f"Ошибка получения токена: {error_text}"
+                    )
+
+                data = await response.json()
+                self._access_token = data.get("access_token")
+                
+                # Токен действителен 24 часа (стандартно)
+                expires_in = data.get("expires_in", 86400)
+                self._token_expires_at = datetime.utcnow() + timedelta(seconds=expires_in)
+
+                # Сохраняем токен в настройки
+                settings.ozon_performance_token = self._access_token
+
+                logger.info("OAuth2 токен Performance API получен успешно")
+                return self._access_token
+
+        except aiohttp.ClientError as e:
+            logger.error(f"Ошибка подключения к Performance API: {e}")
+            raise
+
+    async def _get_headers(self) -> dict:
+        """Получить заголовки с актуальным токеном"""
+        await self._ensure_token()
+        return {
+            "Authorization": f"Bearer {self._access_token}",
+            "Content-Type": "application/json",
+        }
+
     async def _request(self, method: str, path: str, data: dict = None) -> dict:
         """Выполнить запрос к Performance API"""
+        headers = await self._get_headers()
         session = await self._get_session()
         url = f"{self.base_url}{path}"
 
         try:
-            async with session.request(method, url, json=data) as response:
+            async with session.request(method, url, json=data, headers=headers) as response:
                 if response.status == 429:
                     logger.warning("Rate limit hit, waiting...")
                     import asyncio
                     await asyncio.sleep(2)
                     return await self._request(method, path, data)
+
+                if response.status == 401:
+                    # Токен истёк, получаем новый
+                    logger.warning("Токен истёк, обновляю...")
+                    self._access_token = None
+                    await self._get_access_token()
+                    headers = await self._get_headers()
+                    # Повторяем запрос с новым токеном
+                    async with session.request(method, url, json=data, headers=headers) as retry_response:
+                        result = await retry_response.json()
+                        if retry_response.status >= 400:
+                            raise OzonPerformanceAPIError(
+                                retry_response.status,
+                                result.get("message", "Unknown error")
+                            )
+                        return result
 
                 result = await response.json()
 
@@ -249,14 +326,28 @@ class OzonPerformanceClient:
     # Test connection
     # ============================================
 
-    async def test_connection(self) -> bool:
+    async def test_connection(self) -> dict:
         """Проверить подключение к Performance API"""
         try:
+            # Пытаемся получить токен
+            await self._get_access_token()
+            
+            # Пытаемся получить список кампаний
             result = await self.get_campaigns(limit=1)
-            return "campaigns" in result or "data" in result
+            
+            return {
+                "success": True,
+                "message": "Подключение к OZON Performance API успешно",
+                "token_valid": True,
+                "campaigns_accessible": True
+            }
         except Exception as e:
-            logger.error(f"Performance API connection test failed: {e}")
-            return False
+            return {
+                "success": False,
+                "message": f"Ошибка подключения: {str(e)}",
+                "token_valid": False,
+                "campaigns_accessible": False
+            }
 
 
 # Singleton
