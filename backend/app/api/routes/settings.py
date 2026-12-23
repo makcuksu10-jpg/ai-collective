@@ -9,8 +9,11 @@ from app.config import settings
 from app.tools.ozon_api import ozon_api
 from app.tools.ozon_performance import ozon_performance
 from app.tools.llm_pool import llm_pool
+from app.core.logger import get_logger
 import json
 import os
+
+logger = get_logger("api.settings")
 
 router = APIRouter()
 
@@ -112,9 +115,10 @@ async def save_ozon_seller_credentials(credentials: OzonSellerCredentials):
     settings.ozon_client_id = credentials.client_id
     settings.ozon_api_key = credentials.api_key
     
-    # Обновляем клиент
+    # Обновляем клиент и сбрасываем сессию
     ozon_api.client_id = credentials.client_id
     ozon_api.api_key = credentials.api_key
+    await ozon_api.reset_session()
     
     # Сохраняем в .env
     _save_env_file()
@@ -128,17 +132,29 @@ async def save_ozon_seller_credentials(credentials: OzonSellerCredentials):
 @router.post("/ozon-seller/test", response_model=ConnectionTestResult)
 async def test_ozon_seller_connection():
     """Проверить подключение к OZON Seller API"""
+    logger.info("Testing OZON Seller API connection")
+    
     if not settings.ozon_client_id or not settings.ozon_api_key:
+        logger.warning("OZON Seller API credentials not configured")
         return ConnectionTestResult(
             success=False,
-            message="Ключи OZON Seller API не настроены"
+            message="Ключи OZON Seller API не настроены. Сначала сохраните ключи."
         )
+    
+    # Обновляем клиент актуальными ключами из настроек
+    ozon_api.client_id = settings.ozon_client_id
+    ozon_api.api_key = settings.ozon_api_key
+    
+    logger.info(f"Testing with Client-Id: {settings.ozon_client_id[:5]}...")
     
     result = await ozon_api.test_connection()
     
+    logger.info(f"Test result: success={result['success']}, message={result['message']}")
+    
     return ConnectionTestResult(
-        success=result,
-        message="Подключение успешно" if result else "Ошибка подключения. Проверьте ключи"
+        success=result["success"],
+        message=result["message"],
+        details=result.get("details")
     )
 
 
@@ -152,10 +168,14 @@ async def save_ozon_performance_credentials(credentials: OzonPerformanceCredenti
     settings.ozon_performance_client_id = credentials.client_id
     settings.ozon_performance_client_secret = credentials.client_secret
     
-    # Обновляем клиент
+    # Обновляем клиент и сбрасываем токен
     ozon_performance.client_id = credentials.client_id
     ozon_performance.client_secret = credentials.client_secret
-    ozon_performance._access_token = None  # Сбрасываем старый токен
+    ozon_performance._access_token = None
+    ozon_performance._token_expires_at = None
+    
+    # Закрываем старую сессию
+    await ozon_performance.close()
     
     # Сохраняем в .env
     _save_env_file()
@@ -172,8 +192,15 @@ async def test_ozon_performance_connection():
     if not settings.ozon_performance_client_id or not settings.ozon_performance_client_secret:
         return ConnectionTestResult(
             success=False,
-            message="Client ID или Client Secret не настроены"
+            message="Client ID или Client Secret не настроены. Сначала сохраните ключи."
         )
+    
+    # Обновляем клиент актуальными ключами
+    ozon_performance.client_id = settings.ozon_performance_client_id
+    ozon_performance.client_secret = settings.ozon_performance_client_secret
+    ozon_performance._access_token = None
+    ozon_performance._token_expires_at = None
+    await ozon_performance.close()
     
     result = await ozon_performance.test_connection()
     
@@ -193,8 +220,8 @@ async def save_gemini_credentials(credentials: GeminiCredentials):
     """Сохранить ключ Google Gemini API"""
     settings.gemini_api_key = credentials.api_key
     
-    # Обновляем пул LLM
-    llm_pool._gemini_model = None  # Сбрасываем модель для пересоздания
+    # Обновляем пул LLM и сбрасываем модель
+    llm_pool._gemini_model = None
     
     # Сохраняем в .env
     _save_env_file()
@@ -211,13 +238,18 @@ async def test_gemini_connection():
     if not settings.gemini_api_key:
         return ConnectionTestResult(
             success=False,
-            message="Ключ Google Gemini API не настроен"
+            message="Ключ Google Gemini API не настроен. Сначала сохраните ключ."
         )
+    
+    # Обновляем ключ в пуле LLM
+    import google.generativeai as genai
+    genai.configure(api_key=settings.gemini_api_key)
+    llm_pool._gemini_model = None  # Сбрасываем для пересоздания
     
     try:
         # Пытаемся сгенерировать тестовый ответ
         response = await llm_pool.generate(
-            prompt="Скажи 'OK' если подключение работает",
+            prompt="Say 'OK'",
             model="gemini-flash",
             temperature=0.1,
             max_tokens=10,
@@ -226,13 +258,20 @@ async def test_gemini_connection():
         
         return ConnectionTestResult(
             success=True,
-            message="Подключение к Gemini успешно",
-            details={"response": response.text[:50]}
+            message=f"Подключение к Gemini успешно. Ответ: {response.text[:50]}",
+            details={"response": response.text[:100], "latency_ms": response.latency_ms}
         )
     except Exception as e:
+        error_msg = str(e)
+        if "API_KEY" in error_msg or "401" in error_msg or "UNAUTHENTICATED" in error_msg:
+            error_msg = "Неверный API ключ Gemini. Проверьте ключ."
+        elif "quota" in error_msg.lower() or "429" in error_msg:
+            error_msg = "Превышен лимит запросов Gemini. Подождите минуту."
+        
         return ConnectionTestResult(
             success=False,
-            message=f"Ошибка подключения: {str(e)}"
+            message=f"Ошибка подключения: {error_msg}",
+            details={"error": str(e)[:200]}
         )
 
 
