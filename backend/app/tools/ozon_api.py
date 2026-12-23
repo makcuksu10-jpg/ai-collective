@@ -55,9 +55,18 @@ class OzonAPIClient:
         """Выполнить запрос к API"""
         session = await self._get_session()
         url = f"{self.base_url}{path}"
+        
+        # Явно передаём headers в каждом запросе
+        headers = {
+            "Client-Id": self.client_id,
+            "Api-Key": self.api_key,
+            "Content-Type": "application/json",
+        }
+        
+        logger.debug(f"OZON API request: {method} {url}")
 
         try:
-            async with session.request(method, url, json=data) as response:
+            async with session.request(method, url, json=data, headers=headers) as response:
                 if response.status == 429:
                     # Rate limit
                     logger.warning("Rate limit hit, waiting...")
