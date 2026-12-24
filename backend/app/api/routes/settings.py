@@ -44,7 +44,15 @@ class ConnectionTestResult(BaseModel):
 
 def _save_env_file():
     """Сохранить текущие настройки в .env файл"""
-    env_path = "backend/.env"
+    # Используем абсолютный путь от корня проекта
+    import sys
+    from pathlib import Path
+    
+    # Определяем корень проекта (на 2 уровня выше от этого файла)
+    project_root = Path(__file__).parent.parent.parent.parent
+    env_path = project_root / ".env"
+    
+    logger.info(f"Сохранение .env файла: {env_path}")
     
     # Читаем существующий .env
     env_vars = {}
@@ -65,9 +73,13 @@ def _save_env_file():
     env_vars['GEMINI_API_KEY'] = settings.gemini_api_key
     
     # Записываем обратно
-    with open(env_path, 'w', encoding='utf-8') as f:
-        f.write("# OZON AI Team — Конфигурация\n")
-        f.write("# Автоматически сгенерировано через панель управления\n\n")
+    try:
+        with open(env_path, 'w', encoding='utf-8') as f:
+            f.write("# OZON AI Team — Конфигурация\n")
+            f.write("# Автоматически сгенерировано через панель управления\n\n")
+    except Exception as e:
+        logger.error(f"Ошибка записи .env файла: {e}")
+        raise
         
         f.write("# --- OZON Seller API ---\n")
         f.write(f"OZON_CLIENT_ID={env_vars.get('OZON_CLIENT_ID', '')}\n")
@@ -112,21 +124,32 @@ def _save_env_file():
 @router.post("/ozon-seller", response_model=ConnectionTestResult)
 async def save_ozon_seller_credentials(credentials: OzonSellerCredentials):
     """Сохранить ключи OZON Seller API"""
-    settings.ozon_client_id = credentials.client_id
-    settings.ozon_api_key = credentials.api_key
-    
-    # Обновляем клиент и сбрасываем сессию
-    ozon_api.client_id = credentials.client_id
-    ozon_api.api_key = credentials.api_key
-    await ozon_api.reset_session()
-    
-    # Сохраняем в .env
-    _save_env_file()
-    
-    return ConnectionTestResult(
-        success=True,
-        message="Ключи OZON Seller API сохранены"
-    )
+    try:
+        logger.info(f"Сохранение OZON Seller API ключей: Client-Id={credentials.client_id}")
+        
+        settings.ozon_client_id = credentials.client_id
+        settings.ozon_api_key = credentials.api_key
+        
+        # Обновляем клиент и сбрасываем сессию
+        ozon_api.client_id = credentials.client_id
+        ozon_api.api_key = credentials.api_key
+        await ozon_api.reset_session()
+        
+        # Сохраняем в .env
+        _save_env_file()
+        
+        logger.info("✅ Ключи OZON Seller API успешно сохранены")
+        
+        return ConnectionTestResult(
+            success=True,
+            message="Ключи OZON Seller API сохранены"
+        )
+    except Exception as e:
+        logger.error(f"❌ Ошибка сохранения ключей OZON Seller API: {e}")
+        return ConnectionTestResult(
+            success=False,
+            message=f"Ошибка сохранения: {str(e)}"
+        )
 
 
 @router.post("/ozon-seller/test", response_model=ConnectionTestResult)
@@ -165,25 +188,36 @@ async def test_ozon_seller_connection():
 @router.post("/ozon-performance", response_model=ConnectionTestResult)
 async def save_ozon_performance_credentials(credentials: OzonPerformanceCredentials):
     """Сохранить ключи OZON Performance API"""
-    settings.ozon_performance_client_id = credentials.client_id
-    settings.ozon_performance_client_secret = credentials.client_secret
-    
-    # Обновляем клиент и сбрасываем токен
-    ozon_performance.client_id = credentials.client_id
-    ozon_performance.client_secret = credentials.client_secret
-    ozon_performance._access_token = None
-    ozon_performance._token_expires_at = None
-    
-    # Закрываем старую сессию
-    await ozon_performance.close()
-    
-    # Сохраняем в .env
-    _save_env_file()
-    
-    return ConnectionTestResult(
-        success=True,
-        message="Ключи OZON Performance API сохранены"
-    )
+    try:
+        logger.info(f"Сохранение OZON Performance API ключей: Client-Id={credentials.client_id}")
+        
+        settings.ozon_performance_client_id = credentials.client_id
+        settings.ozon_performance_client_secret = credentials.client_secret
+        
+        # Обновляем клиент и сбрасываем токен
+        ozon_performance.client_id = credentials.client_id
+        ozon_performance.client_secret = credentials.client_secret
+        ozon_performance._access_token = None
+        ozon_performance._token_expires_at = None
+        
+        # Закрываем старую сессию
+        await ozon_performance.close()
+        
+        # Сохраняем в .env
+        _save_env_file()
+        
+        logger.info("✅ Ключи OZON Performance API успешно сохранены")
+        
+        return ConnectionTestResult(
+            success=True,
+            message="Ключи OZON Performance API сохранены"
+        )
+    except Exception as e:
+        logger.error(f"❌ Ошибка сохранения ключей OZON Performance API: {e}")
+        return ConnectionTestResult(
+            success=False,
+            message=f"Ошибка сохранения: {str(e)}"
+        )
 
 
 @router.post("/ozon-performance/test", response_model=ConnectionTestResult)
