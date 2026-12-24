@@ -79,6 +79,10 @@ app.include_router(settings_router.router, prefix="/api/settings", tags=["Settin
 from app.api.routes import products as products_router
 app.include_router(products_router.router, prefix="/api/products", tags=["Products"])
 
+# Import tasks router (УПРАВЛЕНИЕ ЗАДАЧАМИ АГЕНТОВ)
+from app.api.routes import tasks as tasks_router
+app.include_router(tasks_router.router, prefix="/api/tasks", tags=["Tasks"])
+
 # WebSocket
 app.add_api_websocket_route("/ws", websocket_endpoint)
 

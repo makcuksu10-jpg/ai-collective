@@ -21,9 +21,14 @@ const statusLabels: Record<AgentStatus, { text: string; color: string }> = {
   starting: { text: 'Запуск...', color: 'text-blue-400 bg-blue-500/10 border-blue-500/30' },
 };
 
-function AgentCard({ agent }: { agent: Agent }) {
+function AgentCard({ agent, availableTasks = [], onRunTask }: { 
+  agent: Agent; 
+  availableTasks?: any[];
+  onRunTask?: (agentId: string, taskType: string, description: string) => Promise<void>;
+}) {
   const { toggleAgent, logs } = useAppStore();
   const [expanded, setExpanded] = useState(false);
+  const [showTasks, setShowTasks] = useState(false);
   const [toggling, setToggling] = useState(false);
 
   const Icon = iconMap[agent.icon] || Brain;
@@ -75,17 +80,20 @@ function AgentCard({ agent }: { agent: Agent }) {
                 <Play className="w-4 h-4" />
               )}
             </button>
+            {availableTasks.length > 0 && onRunTask && (
+              <button
+                onClick={() => setShowTasks(!showTasks)}
+                className="p-1.5 rounded-lg bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 transition-colors"
+                title="Запустить задачу"
+              >
+                <Zap className="w-4 h-4" />
+              </button>
+            )}
             <button
               className="p-1.5 rounded-lg bg-gray-800 text-gray-400 hover:bg-gray-700 hover:text-gray-200 transition-colors"
               title="Перезапустить"
             >
               <RotateCcw className="w-4 h-4" />
-            </button>
-            <button
-              className="p-1.5 rounded-lg bg-gray-800 text-gray-400 hover:bg-gray-700 hover:text-gray-200 transition-colors"
-              title="Настройки"
-            >
-              <Settings className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -175,14 +183,53 @@ function AgentCard({ agent }: { agent: Agent }) {
 export function AgentsPage() {
   const { agents, loadingAgents, fetchAgents } = useAppStore();
   const [filter, setFilter] = useState<'all' | AgentStatus>('all');
+  const [availableTasks, setAvailableTasks] = useState<Record<string, any[]>>({});
 
   useEffect(() => {
     fetchAgents();
+    fetchAvailableTasks();
     
     // Обновление каждые 10 секунд
     const interval = setInterval(fetchAgents, 10000);
     return () => clearInterval(interval);
   }, [fetchAgents]);
+
+  const fetchAvailableTasks = async () => {
+    try {
+      const response = await fetch('/api/tasks/available-tasks');
+      if (response.ok) {
+        const data = await response.json();
+        setAvailableTasks(data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch available tasks:', error);
+    }
+  };
+
+  const runTask = async (agentId: string, taskType: string, description: string) => {
+    try {
+      const response = await fetch('/api/tasks/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          agent_id: agentId,
+          task_type: taskType,
+          description: description,
+          params: {}
+        })
+      });
+
+      if (response.ok) {
+        alert(`✅ Задача запущена для агента`);
+        fetchAgents(); // Обновляем список агентов
+      } else {
+        const error = await response.json();
+        alert(`❌ Ошибка: ${error.detail || 'Неизвестная ошибка'}`);
+      }
+    } catch (error) {
+      alert(`❌ Ошибка подключения: ${error}`);
+    }
+  };
 
   const filteredAgents = filter === 'all'
     ? agents
@@ -261,10 +308,17 @@ export function AgentsPage() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {filteredAgents.map((agent) => (
-            <AgentCard key={agent.id} agent={agent} />
-          ))}
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {filteredAgents.map((agent) => (
+              <AgentCard 
+                key={agent.id} 
+                agent={agent} 
+                availableTasks={availableTasks[agent.id] || []}
+                onRunTask={runTask}
+              />
+            ))}
+          </div>
         </div>
       )}
 
