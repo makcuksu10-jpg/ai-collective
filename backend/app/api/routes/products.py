@@ -11,6 +11,7 @@ import io
 
 from app.tools.ozon_api import ozon_api
 from app.tools import economics
+from fastapi.responses import Response
 from app.core.logger import get_logger
 
 logger = get_logger("api.products")
@@ -34,6 +35,29 @@ async def pages(fetch, key):
         mark = page.get(key, "")
         if not mark or len(page.get("items", page.get("result", []))) < 1000:
             return items
+
+
+@router.get("/template")
+async def download_template():
+    costs = economics.load()["costs"]
+    items = await pages(lambda m: ozon_api.get_product_list(limit=1000, last_id=m), "last_id")
+    ids = [i["product_id"] for i in items]
+    categories = {}
+    def walk(nodes):
+        for n in nodes:
+            if n.get("category_name"):
+                categories[n.get("description_category_id")] = n["category_name"]
+            walk(n.get("children", []))
+    walk((await ozon_api.get_category_tree()).get("result", []))
+    rows = []
+    for i in range(0, len(ids), 100):
+        for p in (await ozon_api.get_product_info_list(product_ids=ids[i:i + 100])).get("items", []):
+            offer = p.get("offer_id", "")
+            rows.append([p.get("sku"), offer, categories.get(p.get("description_category_id"), ""),
+                         p.get("name", ""), costs.get(str(p.get("sku"))) or costs.get(offer)])
+    return Response(economics.template(rows),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": 'attachment; filename="sebestoimost.xlsx"'})
 
 
 @router.get("/")
@@ -94,9 +118,9 @@ async def get_products():
                     commissions.get(offer, {}).get(f"sales_percent_{s}")) for s in ("fbs", "fbo")}
             products.append({"offer_id": offer, "name": p.get("name", ""), "price": price,
                              "action": action[0] if action else "", "action_price": action[1] if action else None,
-                             "cost": cost, "stock": stocks.get(offer, {}), **calc})
-        if not data["logistics"] or not data["costs"]:
-            warnings.append("Загрузите Excel с листами «Логистика» и «Себестоимость»: без них прибыль не считается")
+                             "cost": cost, "volume": round(volumes.get(p.get("id"), 0), 3), "stock": stocks.get(offer, {}), **calc})
+        if not data["costs"]:
+            warnings.append("Нажмите «Скачать шаблон», заполните себестоимость и загрузите файл: без неё прибыль не считается")
         return {"products": products, "warnings": warnings}
     except Exception as e:
         logger.error(f"Error fetching products: {e}")

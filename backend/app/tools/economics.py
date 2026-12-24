@@ -2,9 +2,22 @@
 import io, json, re
 from datetime import datetime, timezone
 from pathlib import Path
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
 
 STORE = Path("./data/economics.json")
+
+# Воронеж → Санкт-Петербург и СЗО: [объём до, л; товар до 300 ₽; свыше 300 ₽]
+LOGISTICS = [
+    [0.2, 19, 72], [0.4, 20, 78], [0.6, 21, 83], [0.8, 22, 83], [1, 23, 83],
+    [1.25, 25, 91], [1.5, 28, 100], [1.75, 30, 100], [2, 31, 100], [3, 36, 103],
+    [4, 44, 128], [5, 53, 154], [6, 68, 154], [7, 88, 177], [8, 101, 180],
+    [9, 115, 200], [10, 127, 200], [11, 144, 200], [12, 146, 200], [13, 156, 204],
+    [14, 164, 209], [15, 175, 232], [17, 209, 249], [20, 226, 291], [25, 253, 321],
+    [30, 294, 370], [35, 343, 424], [40, 390, 480], [45, 423, 533], [50, 483, 605],
+    [60, 540, 663], [70, 614, 793], [80, 668, 932], [90, 752, 1026], [100, 831, 1202],
+    [125, 958, 1345], [150, 1159, 1636], [175, 1260, 1914], [200, 1529, 2113], [400, 1905, 2887],
+    [600, 3529, 4269], [800, 4273, 5454], [1000000, 5270, 6455],
+]
 
 def num(v):
     try:
@@ -18,7 +31,9 @@ def text(v):
     return str(v or "").strip()
 
 def load():
-    return json.loads(STORE.read_text("utf-8")) if STORE.exists() else {"costs": {}, "tariffs": [], "logistics": []}
+    data = json.loads(STORE.read_text("utf-8")) if STORE.exists() else {"costs": {}, "tariffs": []}
+    data["logistics"] = data.get("logistics") or LOGISTICS
+    return data
 
 def import_workbook(content: bytes):
     book, data = load_workbook(io.BytesIO(content), data_only=True, read_only=True), load()
@@ -63,7 +78,7 @@ def calculate(data, price, category, kind, volume, cost, scheme, api_percent=Non
     if api_percent:
         rate = api_percent / 100
     logistics = None
-    if data["logistics"]:
+    if data["logistics"] and volume > 0:
         row = next((x for x in data["logistics"] if volume <= x[0]), data["logistics"][-1])
         logistics = row[1] if price <= 300 else row[2]
     known = logistics is not None
@@ -77,6 +92,22 @@ def calculate(data, price, category, kind, volume, cost, scheme, api_percent=Non
         profit = price - expenses - cost - tax
         result.update(profit=round(profit, 2), margin=round(profit / price * 100, 2))
     return result
+
+def template(rows):
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "Себестоимость"
+    sheet.append(["№", "SKU", "Артикул", "Категория", "Наименование", "Себестоимость"])
+    for number, row in enumerate(rows, 1):
+        sheet.append([number, *row])
+    for column, width in zip("ABCDEF", (7, 14, 16, 28, 70, 16)):
+        sheet.column_dimensions[column].width = width
+    for cell in sheet["E"]:
+        cell.data_type = "s"  # название не должно стать формулой
+    sheet.freeze_panes = "A2"
+    out = io.BytesIO()
+    book.save(out)
+    return out.getvalue()
 
 async def promotions(api):
     promo, now = {}, datetime.now(timezone.utc)

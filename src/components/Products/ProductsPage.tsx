@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 const money = (v: number | null | undefined) => v == null ? '—' : v.toLocaleString('ru-RU', { maximumFractionDigits: 0 });
-const HEAD = ['Артикул', 'Название', 'Цена', 'В акции', 'Комиссия', 'Логистика', 'Прочее', 'Итого МП', 'Себест.', 'Налог', 'Прибыль', 'Маржа %', 'Остаток FBS / FBO'];
+const HEAD = ['Артикул', 'Название', 'Цена', 'В акции', 'Комиссия', 'Объём, л', 'Логистика', 'Прочее', 'Итого МП', 'Себест.', 'Налог', 'Прибыль', 'Маржа %', 'Остаток FBS / FBO'];
 const button = 'px-4 py-2 rounded-lg text-sm text-white cursor-pointer';
 
 export function ProductsPage() {
@@ -50,6 +50,7 @@ export function ProductsPage() {
           <option value="fbs">FBS</option>
           <option value="fbo">FBO</option>
         </select>
+        <a href="/api/products/template" download className={`${button} bg-gray-700`}>Скачать шаблон</a>
         <label className={`${button} bg-green-600`}>
           Загрузить Excel
           <input type="file" accept=".xlsx" className="hidden" onChange={e => { upload(e.target.files?.[0]); e.target.value = ''; }} />
@@ -77,6 +78,7 @@ export function ProductsPage() {
                   <td className="px-3 py-2">{money(p.price)}</td>
                   <td className="px-3 py-2" title={p.action}>{money(p.action_price)}</td>
                   <td className="px-3 py-2">{money(c.commission)} ({c.percent}%){c.estimated && ' *'}</td>
+                  <td className="px-3 py-2">{p.volume || '—'}</td>
                   <td className="px-3 py-2">{money(c.logistics)}</td>
                   <td className="px-3 py-2">{money(c.other)}</td>
                   <td className="px-3 py-2">{money(c.expenses)}</td>
