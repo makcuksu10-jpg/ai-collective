@@ -44,8 +44,13 @@ async def get_products():
     """Получить список товаров с юнит-экономикой"""
     try:
         # Получаем список товаров из OZON
-        products_response = await ozon_api.get_product_list(limit=1000)
-        items = products_response.get("items", [])
+        items, last_id = [], ""
+        while True:
+            page = await ozon_api.get_product_list(limit=1000, last_id=last_id)
+            items += page.get("items", [])
+            last_id = page.get("last_id", "")
+            if not last_id or len(page.get("items", [])) < 1000:
+                break
         
         if not items:
             return ProductsResponse(
@@ -70,9 +75,15 @@ async def get_products():
                     logger.error(f"Error fetching product info batch: {e}")
         
         # Получаем остатки
-        stocks_response = await ozon_api.get_stocks(limit=1000)
+        stock_items, cursor = [], ""
+        while True:
+            page = await ozon_api.get_stocks(limit=1000, cursor=cursor)
+            stock_items += page.get("items", [])
+            cursor = page.get("cursor", "")
+            if not cursor or len(page.get("items", [])) < 1000:
+                break
         stocks_map = {}
-        for stock_item in stocks_response.get("items", []):
+        for stock_item in stock_items:
             offer_id = stock_item.get("offer_id")
             stocks_map[offer_id] = {
                 "fbs": 0,
@@ -84,6 +95,14 @@ async def get_products():
                 elif stock.get("type") == "fbo":
                     stocks_map[offer_id]["fbo"] = stock.get("present", 0)
         
+        categories = {}
+        def walk(nodes):
+            for node in nodes:
+                if node.get("category_name"):
+                    categories[node.get("description_category_id")] = node["category_name"]
+                walk(node.get("children", []))
+        walk((await ozon_api.get_category_tree()).get("result", []))
+
         # Формируем список товаров
         products = []
         for item in items:
@@ -119,7 +138,7 @@ async def get_products():
                 cost=cost,
                 margin=margin,
                 margin_percent=margin_percent,
-                category=product_info.get("category", ""),
+                category=categories.get(product_info.get("description_category_id"), ""),
                 stock_fbs=stocks["fbs"],
                 stock_fbo=stocks["fbo"]
             ))

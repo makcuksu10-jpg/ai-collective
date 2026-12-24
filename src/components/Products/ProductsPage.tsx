@@ -190,7 +190,7 @@ export function ProductsPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-sm text-right">
-                      {product.margin !== undefined ? (
+                      {product.margin != null ? (
                         <span className={product.margin >= 0 ? 'text-green-400' : 'text-red-400'}>
                           {formatMoney(product.margin)}
                         </span>
@@ -199,7 +199,7 @@ export function ProductsPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-sm text-right">
-                      {product.margin_percent !== undefined ? (
+                      {product.margin_percent != null ? (
                         <span className={`flex items-center justify-end gap-1 ${product.margin_percent >= 0 ? 'text-green-400' : 'text-red-400'}`}>
                           {product.margin_percent >= 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
                           {product.margin_percent.toFixed(1)}%
@@ -242,7 +242,7 @@ export function ProductsPage() {
             <p className="text-xs text-gray-500 mb-1">Средняя маржа</p>
             <p className="text-2xl font-bold text-blue-400">
               {(() => {
-                const withMargin = filteredProducts.filter(p => p.margin_percent !== undefined);
+                const withMargin = filteredProducts.filter(p => p.margin_percent != null);
                 if (withMargin.length === 0) return '—';
                 const avg = withMargin.reduce((sum, p) => sum + (p.margin_percent || 0), 0) / withMargin.length;
                 return `${avg.toFixed(1)}%`;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { SalesChart } from './SalesChart';
 import { useAppStore } from '../../store/useAppStore';
 import {
   Package, DollarSign, ShoppingCart, Bot, Activity,
@@ -56,8 +57,6 @@ export function Dashboard() {
 
   const statCards = stats ? [
     { label: 'SKU в работе', value: stats.totalSku.toLocaleString(), icon: Package, color: 'blue', change: null },
-    { label: 'Выручка (24ч)', value: formatMoney(stats.revenue24h), icon: DollarSign, color: 'green', change: stats.revenueChange ? `+${stats.revenueChange}%` : null },
-    { label: 'Заказы сегодня', value: stats.ordersToday.toString(), icon: ShoppingCart, color: 'purple', change: null },
     { label: 'Агенты активны', value: `${activeAgents}/${totalAgents}`, icon: Bot, color: 'amber', change: null },
   ] : [];
 
@@ -153,6 +152,8 @@ export function Dashboard() {
       )}
 
       {/* Bottom Row: Agents + Live Logs */}
+      <SalesChart />
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Agent Status */}
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">

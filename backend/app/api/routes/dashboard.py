@@ -5,7 +5,33 @@ from fastapi import APIRouter
 from datetime import datetime
 
 router = APIRouter()
-_sales, _sales_at = (0, 0), 0.0
+_cache = {}
+
+
+@router.get("/sales")
+async def get_sales(date_from: str, date_to: str):
+    """Заказы и выручка по дням за период"""
+    import time
+    from fastapi import HTTPException
+    from app.tools.ozon_api import ozon_api
+
+    key = (date_from, date_to)
+    if key in _cache and time.time() - _cache[key][0] < 300:
+        return _cache[key][1]
+    try:
+        response = await ozon_api.get_analytics_data(
+            date_from=date_from, date_to=date_to,
+            metrics=["revenue", "ordered_units"], dimension=["day"],
+        )
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    days = sorted(
+        ({"date": r["dimensions"][0]["id"], "revenue": r["metrics"][0], "orders": r["metrics"][1]}
+         for r in response.get("result", {}).get("data", [])),
+        key=lambda x: x["date"],
+    )
+    _cache[key] = (time.time(), {"days": days})
+    return _cache[key][1]
 
 
 @router.get("/stats")
@@ -21,7 +47,6 @@ async def get_stats():
     
     logger.info("📊 Запрос статистики дашборда")
 
-    global _sales, _sales_at
     errors = []
     total_sku = total_categories = 0
 
@@ -29,20 +54,6 @@ async def get_stats():
         total_sku = (await ozon_api.get_product_list(limit=1000)).get("total", 0)
     except Exception as e:
         errors.append(f"Товары: {e}")
-
-    # Ozon разрешает аналитику не чаще 1 раза в минуту
-    if time.time() - _sales_at > 65:
-        try:
-            today = datetime.now(timezone(timedelta(hours=3))).date()
-            response = await ozon_api.get_analytics_data(
-                date_from=str(today), date_to=str(today),
-                metrics=["revenue", "ordered_units"], dimension=["day"],
-            )
-            rows = response.get("result", {}).get("data", [])
-            _sales = (sum(r["metrics"][0] for r in rows), int(sum(r["metrics"][1] for r in rows)))
-            _sales_at = time.time()
-        except Exception as e:
-            errors.append(f"Продажи: {e}")
 
     try:
         total_categories = len((await ozon_api.get_category_tree()).get("result", []))
@@ -55,9 +66,9 @@ async def get_stats():
     return {
         "totalSku": total_sku,
         "totalCategories": total_categories,
-        "revenue24h": _sales[0],
+        "revenue24h": 0,
         "revenueChange": 0,
-        "ordersToday": _sales[1],
+        "ordersToday": 0,
         "agentsActive": orchestrator.active_count if orchestrator else 0,
         "agentsTotal": len(orchestrator.agents) if orchestrator else 0,
         "tasksCompletedToday": 0,
