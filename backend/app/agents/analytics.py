@@ -15,7 +15,7 @@ class AnalyticsAgent(BaseAgent):
             agent_id="analytics-1",
             name="Аналитик",
             description="Мониторинг продаж, ABC/XYZ анализ, тренды",
-            llm_model="gemini-flash",
+            llm_model="gemini-3.8-flash",
             max_concurrent=1,
             priority=7,
         )

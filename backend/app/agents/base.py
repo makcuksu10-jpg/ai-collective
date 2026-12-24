@@ -27,7 +27,7 @@ class BaseAgent(ABC):
         agent_id: str,
         name: str,
         description: str,
-        llm_model: str = "gemini-pro",
+        llm_model: str = "gemini-3.8-flash",
         max_concurrent: int = 1,
         priority: int = 5,
     ):
@@ -40,6 +40,7 @@ class BaseAgent(ABC):
 
         self.status = AgentStatus.IDLE
         self.current_task: Optional[str] = None
+        self.last_result: Any = None
         self.progress: float = 0.0
         self.tasks_completed: int = 0
         self.tasks_failed: int = 0
@@ -129,6 +130,7 @@ class BaseAgent(ABC):
 
         try:
             result = await self.execute(task)
+            self.last_result = result
             self.tasks_completed += 1
             self.progress = 100.0
 
@@ -141,6 +143,7 @@ class BaseAgent(ABC):
 
         except Exception as e:
             self.tasks_failed += 1
+            self.last_result = {"error": str(e)}
             await event_bus.publish(Event(
                 type=EventType.TASK_FAILED,
                 source=self.id,
@@ -202,6 +205,7 @@ class BaseAgent(ABC):
             "description": self.description,
             "status": self.status.value,
             "currentTask": self.current_task,
+            "lastResult": self.last_result,
             "progress": self.progress,
             "tasksCompleted": self.tasks_completed,
             "tasksFailed": self.tasks_failed,

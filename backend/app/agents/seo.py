@@ -15,7 +15,7 @@ class SeoAgent(BaseAgent):
             agent_id="seo-1",
             name="SEO и позиции",
             description="Отслеживание позиций, ключевые слова",
-            llm_model="gemini-flash",
+            llm_model="gemini-3.8-flash",
             max_concurrent=1,
             priority=6,
         )

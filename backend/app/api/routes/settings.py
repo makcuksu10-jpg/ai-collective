@@ -75,46 +75,11 @@ def _save_env_file():
     # Записываем обратно
     try:
         with open(env_path, 'w', encoding='utf-8') as f:
-            f.write("# OZON AI Team — Конфигурация\n")
-            f.write("# Автоматически сгенерировано через панель управления\n\n")
+            for key, value in env_vars.items():
+                f.write(f"{key}={value}\n")
     except Exception as e:
         logger.error(f"Ошибка записи .env файла: {e}")
         raise
-        
-        f.write("# --- OZON Seller API ---\n")
-        f.write(f"OZON_CLIENT_ID={env_vars.get('OZON_CLIENT_ID', '')}\n")
-        f.write(f"OZON_API_KEY={env_vars.get('OZON_API_KEY', '')}\n\n")
-        
-        f.write("# --- OZON Performance API (Реклама) - OAuth2 ---\n")
-        f.write(f"OZON_PERFORMANCE_CLIENT_ID={env_vars.get('OZON_PERFORMANCE_CLIENT_ID', '')}\n")
-        f.write(f"OZON_PERFORMANCE_CLIENT_SECRET={env_vars.get('OZON_PERFORMANCE_CLIENT_SECRET', '')}\n")
-        f.write(f"OZON_PERFORMANCE_TOKEN={env_vars.get('OZON_PERFORMANCE_TOKEN', '')}\n\n")
-        
-        f.write("# --- Google Gemini ---\n")
-        f.write(f"GEMINI_API_KEY={env_vars.get('GEMINI_API_KEY', '')}\n\n")
-        
-        f.write("# --- Database ---\n")
-        f.write(f"DATABASE_URL={env_vars.get('DATABASE_URL', 'sqlite+aiosqlite:///./data/db/ozon_ai.db')}\n\n")
-        
-        f.write("# --- Auth ---\n")
-        f.write(f"SECRET_KEY={env_vars.get('SECRET_KEY', 'change-this-to-random-secret-key')}\n")
-        f.write(f"ACCESS_TOKEN_EXPIRE_MINUTES={env_vars.get('ACCESS_TOKEN_EXPIRE_MINUTES', '1440')}\n")
-        f.write(f"DEFAULT_ADMIN_USER={env_vars.get('DEFAULT_ADMIN_USER', 'admin')}\n")
-        f.write(f"DEFAULT_ADMIN_PASSWORD={env_vars.get('DEFAULT_ADMIN_PASSWORD', 'ozon2024')}\n\n")
-        
-        f.write("# --- Server ---\n")
-        f.write(f"HOST={env_vars.get('HOST', '127.0.0.1')}\n")
-        f.write(f"PORT={env_vars.get('PORT', '8000')}\n")
-        f.write(f"CORS_ORIGINS={env_vars.get('CORS_ORIGINS', 'http://localhost:5173')}\n\n")
-        
-        f.write("# --- Browser ---\n")
-        f.write(f"BROWSER_HEADLESS={env_vars.get('BROWSER_HEADLESS', 'true')}\n")
-        f.write(f"BROWSER_TIMEOUT={env_vars.get('BROWSER_TIMEOUT', '30000')}\n\n")
-        
-        f.write("# --- System ---\n")
-        f.write(f"MAX_CONCURRENT_AGENTS={env_vars.get('MAX_CONCURRENT_AGENTS', '3')}\n")
-        f.write(f"LOG_LEVEL={env_vars.get('LOG_LEVEL', 'INFO')}\n")
-        f.write(f"LOG_DIR={env_vars.get('LOG_DIR', './data/logs')}\n")
 
 
 # ============================================

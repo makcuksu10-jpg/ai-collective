@@ -14,7 +14,7 @@ class ReviewsAgent(BaseAgent):
             agent_id="reviews-1",
             name="Отзывы и вопросы",
             description="Автоответы, мониторинг рейтинга",
-            llm_model="gemini-flash",
+            llm_model="gemini-3.8-flash",
             max_concurrent=2,
             priority=9,
         )

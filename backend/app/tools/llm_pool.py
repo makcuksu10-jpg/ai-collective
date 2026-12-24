@@ -9,6 +9,7 @@ from app.config import settings
 from app.core.logger import get_logger
 
 logger = get_logger("tools.llm_pool")
+GEMINI_MODEL = "gemini-3.8-flash"
 
 
 @dataclass
@@ -92,7 +93,7 @@ class LLMPool:
         start_time = time.time()
 
         # Check cache
-        cache_key = f"{model}:{prompt[:200]}:{temperature}"
+        cache_key = f"{model}:{system_prompt}:{prompt}:{temperature}"
         if use_cache and cache_key in self._cache:
             logger.debug(f"Cache hit for: {prompt[:50]}...")
             return self._cache[cache_key]
@@ -146,26 +147,20 @@ class LLMPool:
         system_prompt: Optional[str],
     ) -> str:
         """Генерация через Google Gemini"""
-        model = await self._get_gemini_model(model_name)
+        import httpx
 
-        # Build full prompt
-        full_prompt = ""
-        if system_prompt:
-            full_prompt += f"{system_prompt}\n\n"
-        full_prompt += prompt
-
-        # Generate
-        generation_config = {
-            "temperature": temperature,
-            "max_output_tokens": max_tokens,
+        full_prompt = f"{system_prompt}\n\n{prompt}" if system_prompt else prompt
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+        body = {
+            "contents": [{"parts": [{"text": full_prompt}]}],
+            "generationConfig": {"maxOutputTokens": max(max_tokens, 8192)},
         }
-
-        response = await model.generate_content_async(
-            full_prompt,
-            generation_config=generation_config,
-        )
-
-        return response.text
+        async with httpx.AsyncClient(timeout=120) as client:
+            r = await client.post(url, json=body, headers={"x-goog-api-key": settings.gemini_api_key})
+        if r.status_code != 200:
+            raise RuntimeError(f"Gemini {r.status_code}: {r.text[:300]}")
+        parts = r.json()["candidates"][0]["content"]["parts"]
+        return "".join(p.get("text", "") for p in parts)
 
     async def generate_seo_description(
         self,

@@ -17,7 +17,7 @@ class ProductsAgent(BaseAgent):
             agent_id="products-1",
             name="Товары",
             description="Выгрузка товаров с юнит-экономикой через OZON API",
-            llm_model="gemini-1.5-flash",
+            llm_model="gemini-3.8-flash",
             max_concurrent=1,
             priority=8,
         )

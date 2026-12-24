@@ -16,7 +16,7 @@ class OrdersAgent(BaseAgent):
             agent_id="orders-1",
             name="Заказы",
             description="Выгрузка заказов FBS/FBO через OZON API",
-            llm_model="gemini-1.5-flash",
+            llm_model="gemini-3.8-flash",
             max_concurrent=1,
             priority=9,
         )

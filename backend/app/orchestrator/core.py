@@ -64,13 +64,8 @@ class Orchestrator:
         self._logger.info("Оркестратор запущен")
 
         # Start agents (respecting max_concurrent_agents limit)
-        active_count = 0
         for agent in self.agents.values():
-            if active_count >= settings.max_concurrent_agents:
-                self._logger.info(f"Лимит агентов ({settings.max_concurrent_agents}) достигнут")
-                break
             await agent.start()
-            active_count += 1
 
         # Start monitoring
         self._monitor_task = asyncio.create_task(self._monitor_loop())

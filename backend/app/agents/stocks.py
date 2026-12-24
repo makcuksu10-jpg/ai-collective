@@ -16,7 +16,7 @@ class StocksAgent(BaseAgent):
             agent_id="stocks-1",
             name="Остатки",
             description="Выгрузка остатков FBS/FBO через OZON API",
-            llm_model="gemini-1.5-flash",
+            llm_model="gemini-3.8-flash",
             max_concurrent=1,
             priority=9,
         )

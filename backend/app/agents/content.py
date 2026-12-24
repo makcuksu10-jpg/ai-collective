@@ -15,7 +15,7 @@ class ContentAgent(BaseAgent):
             agent_id="content-1",
             name="Контент-агент",
             description="Генерация карточек, SEO, описания, картинки",
-            llm_model="gemini-pro",
+            llm_model="gemini-3.8-flash",
             max_concurrent=2,
             priority=8,
         )

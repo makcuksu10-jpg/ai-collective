@@ -22,6 +22,8 @@ function App() {
         return <Dashboard />;
       case 'agents':
         return <AgentsPage />;
+      case 'products':
+        return <ProductsPage />;
       case 'reports':
         return <ReportsPage />;
       case 'settings':

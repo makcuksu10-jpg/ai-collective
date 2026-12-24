@@ -123,6 +123,12 @@ function AgentCard({ agent, availableTasks = [], onRunTask }: {
           </div>
         )}
 
+        {(agent as any).lastResult && (
+          <pre className="mt-3 max-h-60 overflow-auto bg-gray-800/50 rounded-lg p-2.5 text-xs text-gray-300 whitespace-pre-wrap">
+            {JSON.stringify((agent as any).lastResult, null, 2)}
+          </pre>
+        )}
+
         {/* Stats Row */}
         <div className="mt-3 grid grid-cols-3 gap-2">
           <div className="bg-gray-800/50 rounded-lg p-2 text-center">
@@ -207,6 +213,14 @@ export function AgentsPage() {
   };
 
   const runTask = async (agentId: string, taskType: string, description: string) => {
+    const params: Record<string, string | number> = {};
+    const defaults = availableTasks[agentId]?.find(t => t.type === taskType)?.params || {};
+    for (const [key, value] of Object.entries(defaults)) {
+      const input = window.prompt(`Параметр ${key}`, String(value));
+      if (input === null) return;
+      params[key] = typeof value === 'number' ? Number(input) : input;
+    }
+
     try {
       const response = await fetch('/api/tasks/run', {
         method: 'POST',
@@ -215,7 +229,7 @@ export function AgentsPage() {
           agent_id: agentId,
           task_type: taskType,
           description: description,
-          params: {}
+          params
         })
       });
 

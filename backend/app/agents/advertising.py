@@ -14,7 +14,7 @@ class AdvertisingAgent(BaseAgent):
             agent_id="advertising-1",
             name="Реклама",
             description="Управление рекламными кампаниями через OZON Performance API",
-            llm_model="gemini-flash",
+            llm_model="gemini-3.8-flash",
             max_concurrent=1,
             priority=8,
         )
