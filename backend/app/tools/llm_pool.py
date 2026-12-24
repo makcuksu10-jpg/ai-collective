@@ -35,12 +35,23 @@ class LLMPool:
 
     async def _get_gemini_model(self, model_name: str = "gemini-pro"):
         """Получить модель Gemini"""
-        if self._gemini_model is None:
+        # Маппинг коротких имен на полные
+        model_mapping = {
+            "gemini-pro": "gemini-1.5-pro",
+            "gemini-flash": "gemini-1.5-flash",
+            "gemini-1.5-pro": "gemini-1.5-pro",
+            "gemini-1.5-flash": "gemini-1.5-flash",
+        }
+        
+        full_model_name = model_mapping.get(model_name, model_name)
+        
+        if self._gemini_model is None or self._current_model != full_model_name:
             try:
                 import google.generativeai as genai
                 genai.configure(api_key=settings.gemini_api_key)
-                self._gemini_model = genai.GenerativeModel(model_name)
-                logger.info(f"Gemini model '{model_name}' initialized")
+                self._gemini_model = genai.GenerativeModel(full_model_name)
+                self._current_model = full_model_name
+                logger.info(f"Gemini model '{full_model_name}' initialized")
             except ImportError:
                 logger.error("google-generativeai not installed")
                 raise
@@ -52,12 +63,20 @@ class LLMPool:
     async def generate(
         self,
         prompt: str,
-        model: str = "gemini-pro",
+        model: str = "gemini-1.5-pro",
         temperature: float = 0.7,
         max_tokens: int = 2048,
         system_prompt: str = None,
         use_cache: bool = True,
     ) -> LLMResponse:
+        # Маппинг коротких имен на полные
+        model_mapping = {
+            "gemini-pro": "gemini-1.5-pro",
+            "gemini-flash": "gemini-1.5-flash",
+            "gemini-1.5-pro": "gemini-1.5-pro",
+            "gemini-1.5-flash": "gemini-1.5-flash",
+        }
+        model = model_mapping.get(model, model)
         """
         Генерация текста через LLM
 

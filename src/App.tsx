@@ -4,14 +4,13 @@ import { Sidebar } from './components/Sidebar';
 import { LoginPage } from './components/Auth/LoginPage';
 import { Dashboard } from './components/Dashboard/Dashboard';
 import { AgentsPage } from './components/Agents/AgentsPage';
+import { ProductsPage } from './components/Products/ProductsPage';
 import { ReportsPage } from './components/Reports/ReportsPage';
 import { SettingsPage } from './components/Settings/SettingsPage';
 
-type Page = 'dashboard' | 'agents' | 'reports' | 'settings';
-
 function App() {
   const { isAuthenticated } = useAppStore();
-  const [currentPage, setCurrentPage] = useState<Page>('dashboard');
+  const [currentPage, setCurrentPage] = useState<string>('dashboard');
 
   if (!isAuthenticated) {
     return <LoginPage />;
