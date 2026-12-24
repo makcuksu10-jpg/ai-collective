@@ -12,17 +12,25 @@ async def get_stats():
     """Получить статистику для дашборда из реального OZON API"""
     from app.main import orchestrator
     from app.tools.ozon_api import ozon_api
+    from app.core.logger import get_logger
     from datetime import datetime, timedelta
+    
+    logger = get_logger("api.dashboard")
+    
+    logger.info("📊 Запрос статистики дашборда")
 
     try:
         # Получаем список товаров
+        logger.info("📤 Запрос списка товаров из OZON API...")
         products_response = await ozon_api.get_product_list(limit=1000)
         total_sku = products_response.get("total", 0)
+        logger.info(f"✅ Получено товаров: {total_sku}")
         
         # Получаем аналитику за последние 24 часа
         date_to = datetime.utcnow()
         date_from = date_to - timedelta(days=1)
         
+        logger.info("📤 Запрос аналитики за последние 24 часа...")
         analytics_response = await ozon_api.get_analytics_data(
             date_from=date_from.strftime("%Y-%m-%dT00:00:00"),
             date_to=date_to.strftime("%Y-%m-%dT23:59:59"),
@@ -40,12 +48,17 @@ async def get_stats():
                 if len(metrics) >= 2:
                     revenue_24h += float(metrics[0] or 0)
                     orders_today += int(metrics[1] or 0)
+            logger.info(f"✅ Получена аналитика: выручка={revenue_24h}, заказы={orders_today}")
+        else:
+            logger.warning("⚠️ Аналитика не найдена в ответе API")
         
         # Получаем категории
+        logger.info("📤 Запрос дерева категорий...")
         categories_response = await ozon_api.get_category_tree()
         total_categories = len(categories_response.get("result", []))
+        logger.info(f"✅ Получено категорий: {total_categories}")
         
-        return {
+        result = {
             "totalSku": total_sku,
             "totalCategories": total_categories,
             "revenue24h": revenue_24h,
@@ -58,7 +71,14 @@ async def get_stats():
             "lastUpdated": datetime.utcnow().isoformat(),
         }
         
+        logger.info(f"✅ Статистика успешно собрана")
+        return result
+        
     except Exception as e:
+        logger.error(f"❌ Ошибка получения статистики: {e}")
+        import traceback
+        logger.error(traceback.format_exc())
+        
         # Если ошибка API, возвращаем базовую информацию
         return {
             "totalSku": 0,

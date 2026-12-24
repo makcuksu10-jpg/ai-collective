@@ -49,7 +49,9 @@ class OzonAPIClient:
         logger.info("OZON API сессия сброшена")
 
     async def _request(self, method: str, path: str, data: dict = None) -> dict:
-        """Выполнить запрос к API"""
+        """Выполнить запрос к API с полным логированием"""
+        import json as json_module
+        
         session = await self._get_session()
         url = f"{self.base_url}{path}"
         
@@ -60,10 +62,19 @@ class OzonAPIClient:
             "Content-Type": "application/json",
         }
         
-        logger.debug(f"OZON API: {method} {url}")
+        # ЛОГИРОВАНИЕ ЗАПРОСА
+        logger.info(f"📤 OZON API REQUEST: {method} {url}")
+        if data:
+            logger.debug(f"📤 Payload: {json_module.dumps(data, ensure_ascii=False)[:500]}")
 
         try:
             async with session.request(method, url, json=data, headers=headers) as response:
+                # ЛОГИРОВАНИЕ ОТВЕТА
+                logger.info(f"📥 OZON API RESPONSE: {response.status} {response.reason}")
+                
+                # Получаем текст ответа для логирования
+                response_text = await response.text()
+                logger.debug(f"📥 Response body: {response_text[:500]}")
                 if response.status == 429:
                     logger.warning("Rate limit hit, waiting 3s...")
                     import asyncio
@@ -72,7 +83,7 @@ class OzonAPIClient:
 
                 # Получаем ответ
                 try:
-                    result = await response.json()
+                    result = json_module.loads(response_text)
                 except Exception:
                     result = {}
 
