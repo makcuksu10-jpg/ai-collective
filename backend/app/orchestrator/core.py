@@ -28,6 +28,9 @@ class Orchestrator:
         self._logger.info("Инициализация оркестратора...")
 
         # Import and register agents
+        from app.agents.stocks import StocksAgent
+        from app.agents.orders import OrdersAgent
+        from app.agents.products import ProductsAgent
         from app.agents.content import ContentAgent
         from app.agents.analytics import AnalyticsAgent
         from app.agents.pricing import PricingAgent
@@ -36,16 +39,19 @@ class Orchestrator:
         from app.agents.seo import SeoAgent
         from app.agents.finance import FinanceAgent
 
-        # Register agents
-        self.register_agent(ContentAgent())
-        self.register_agent(AnalyticsAgent())
-        self.register_agent(PricingAgent())
-        self.register_agent(AdvertisingAgent())
-        self.register_agent(ReviewsAgent())
-        self.register_agent(SeoAgent())
-        self.register_agent(FinanceAgent())
+        # Register agents (РАБОЧИЕ агенты на основе реального кода)
+        self.register_agent(StocksAgent())      # Остатки FBS/FBO
+        self.register_agent(OrdersAgent())      # Заказы FBS/FBO
+        self.register_agent(ProductsAgent())    # Товары с юнит-экономикой
+        self.register_agent(ContentAgent())     # Контент
+        self.register_agent(AnalyticsAgent())   # Аналитика
+        self.register_agent(PricingAgent())     # Ценообразование
+        self.register_agent(AdvertisingAgent()) # Реклама (Performance API)
+        self.register_agent(ReviewsAgent())     # Отзывы
+        self.register_agent(SeoAgent())         # SEO
+        self.register_agent(FinanceAgent())     # Финансы
 
-        self._logger.info(f"Зарегистрировано {len(self.agents)} агентов")
+        self._logger.info(f"✅ Зарегистрировано {len(self.agents)} агентов")
 
     def register_agent(self, agent: BaseAgent):
         """Зарегистрировать агента"""
