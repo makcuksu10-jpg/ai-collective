@@ -18,6 +18,7 @@ export function ProductsPage() {
       const response = await fetch('/api/products/');
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail);
+      if (!data.warnings) throw new Error('Запущена старая версия серверной части. Полностью перезапустите программу.');
       setProducts(data.products);
       setMessages(data.warnings);
     } catch (e: any) {
