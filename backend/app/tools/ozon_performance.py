@@ -1,6 +1,6 @@
 """
 OZON AI Team — OZON Performance API Client (OAuth2)
-API для управления рекламными кампаниями
+Рабочие эндпоинты из реального проекта
 Документация: https://docs.ozon.ru/api/performance/
 """
 import aiohttp
@@ -12,14 +12,14 @@ from app.core.logger import get_logger
 logger = get_logger("tools.ozon_performance")
 
 OZON_PERFORMANCE_API_BASE = "https://api-performance.ozon.ru"
-OZON_PERFORMANCE_AUTH_URL = "https://api-performance.ozon.ru/api/client/token"
 
 
 class OzonPerformanceAPIError(Exception):
     """Ошибка OZON Performance API"""
-    def __init__(self, status_code: int, message: str):
+    def __init__(self, status_code: int, message: str, response_data: dict = None):
         self.status_code = status_code
         self.message = message
+        self.response_data = response_data or {}
         super().__init__(f"OZON Performance API Error {status_code}: {message}")
 
 
@@ -44,15 +44,13 @@ class OzonPerformanceClient:
     async def close(self):
         if self._session and not self._session.closed:
             await self._session.close()
+            self._session = None
 
     async def _ensure_token(self):
         """Получить или обновить OAuth2 токен"""
-        # Проверяем есть ли токен и не истёк ли он
         if self._access_token and self._token_expires_at:
             if datetime.utcnow() < self._token_expires_at - timedelta(minutes=5):
-                return  # Токен действителен
-
-        # Получаем новый токен
+                return
         await self._get_access_token()
 
     async def _get_access_token(self) -> str:
@@ -67,8 +65,9 @@ class OzonPerformanceClient:
 
         try:
             # OAuth2 Client Credentials flow
+            # Эндпоинт: /api/client/token
             async with session.post(
-                OZON_PERFORMANCE_AUTH_URL,
+                f"{self.base_url}/api/client/token",
                 json={
                     "client_id": self.client_id,
                     "client_secret": self.client_secret,
@@ -92,7 +91,7 @@ class OzonPerformanceClient:
                 # Сохраняем токен в настройки
                 settings.ozon_performance_token = self._access_token
 
-                logger.info("OAuth2 токен Performance API получен успешно")
+                logger.info("✅ OAuth2 токен Performance API получен успешно")
                 return self._access_token
 
         except aiohttp.ClientError as e:
@@ -116,9 +115,9 @@ class OzonPerformanceClient:
         try:
             async with session.request(method, url, json=data, headers=headers) as response:
                 if response.status == 429:
-                    logger.warning("Rate limit hit, waiting...")
+                    logger.warning("Rate limit hit, waiting 3s...")
                     import asyncio
-                    await asyncio.sleep(2)
+                    await asyncio.sleep(3)
                     return await self._request(method, path, data)
 
                 if response.status == 401:
@@ -133,7 +132,8 @@ class OzonPerformanceClient:
                         if retry_response.status >= 400:
                             raise OzonPerformanceAPIError(
                                 retry_response.status,
-                                result.get("message", "Unknown error")
+                                result.get("message", "Unknown error"),
+                                result
                             )
                         return result
 
@@ -142,7 +142,8 @@ class OzonPerformanceClient:
                 if response.status >= 400:
                     raise OzonPerformanceAPIError(
                         response.status,
-                        result.get("message", "Unknown error")
+                        result.get("message", "Unknown error"),
+                        result
                     )
 
                 return result
@@ -153,6 +154,7 @@ class OzonPerformanceClient:
 
     # ============================================
     # Campaigns (Кампании)
+    # Эндпоинт: /api/client/campaign/
     # ============================================
 
     async def get_campaigns(self, status: str = None, limit: int = 100) -> dict:
@@ -161,85 +163,49 @@ class OzonPerformanceClient:
         if status:
             params["status"] = status
         
-        return await self._request("GET", "/api/v1/campaigns", params)
+        return await self._request("GET", "/api/client/campaign/", params)
 
     async def get_campaign_info(self, campaign_id: int) -> dict:
         """Получить информацию о кампании"""
-        return await self._request("GET", f"/api/v1/campaigns/{campaign_id}")
+        return await self._request("GET", f"/api/client/campaign/{campaign_id}")
 
     async def create_campaign(self, campaign_data: dict) -> dict:
         """Создать новую рекламную кампанию"""
-        return await self._request("POST", "/api/v1/campaigns", campaign_data)
+        return await self._request("POST", "/api/client/campaign/", campaign_data)
 
     async def update_campaign(self, campaign_id: int, update_data: dict) -> dict:
         """Обновить кампанию"""
-        return await self._request("PUT", f"/api/v1/campaigns/{campaign_id}", update_data)
+        return await self._request("PUT", f"/api/client/campaign/{campaign_id}", update_data)
 
     async def delete_campaign(self, campaign_id: int) -> dict:
         """Удалить кампанию"""
-        return await self._request("DELETE", f"/api/v1/campaigns/{campaign_id}")
+        return await self._request("DELETE", f"/api/client/campaign/{campaign_id}")
 
     async def activate_campaign(self, campaign_id: int) -> dict:
         """Активировать кампанию"""
-        return await self._request("POST", f"/api/v1/campaigns/{campaign_id}/activate")
+        return await self._request("POST", f"/api/client/campaign/{campaign_id}/activate")
 
     async def stop_campaign(self, campaign_id: int) -> dict:
         """Остановить кампанию"""
-        return await self._request("POST", f"/api/v1/campaigns/{campaign_id}/stop")
+        return await self._request("POST", f"/api/client/campaign/{campaign_id}/stop")
 
     # ============================================
-    # Bids (Ставки)
+    # Statistics (Статистика)
+    # Эндпоинт: /api/client/statistics/
     # ============================================
 
-    async def get_campaign_bids(self, campaign_id: int) -> dict:
-        """Получить ставки кампании"""
-        return await self._request("GET", f"/api/v1/campaigns/{campaign_id}/bids")
-
-    async def update_bids(self, campaign_id: int, bids: list[dict]) -> dict:
-        """Обновить ставки кампании"""
-        return await self._request("PUT", f"/api/v1/campaigns/{campaign_id}/bids", {
-            "bids": bids
-        })
-
-    async def set_bid(self, campaign_id: int, product_id: int, bid: float) -> dict:
-        """Установить ставку для товара"""
-        return await self._request("PUT", f"/api/v1/campaigns/{campaign_id}/bids", {
-            "bids": [{
-                "product_id": product_id,
-                "bid": bid
-            }]
-        })
-
-    # ============================================
-    # Budget (Бюджет)
-    # ============================================
-
-    async def get_campaign_budget(self, campaign_id: int) -> dict:
-        """Получить бюджет кампании"""
-        return await self._request("GET", f"/api/v1/campaigns/{campaign_id}/budget")
-
-    async def update_budget(self, campaign_id: int, budget: float) -> dict:
-        """Обновить бюджет кампании"""
-        return await self._request("PUT", f"/api/v1/campaigns/{campaign_id}/budget", {
-            "budget": budget
-        })
-
-    # ============================================
-    # Analytics (Аналитика)
-    # ============================================
-
-    async def get_campaign_analytics(
+    async def get_campaign_statistics(
         self,
         campaign_id: int,
         date_from: str,
         date_to: str,
         metrics: list[str] = None
     ) -> dict:
-        """Получить аналитику кампании"""
+        """Получить статистику кампании"""
         if metrics is None:
             metrics = ["views", "clicks", "spend", "orders", "revenue"]
         
-        return await self._request("POST", f"/api/v1/campaigns/{campaign_id}/analytics", {
+        return await self._request("POST", f"/api/client/statistics/{campaign_id}", {
             "date_from": date_from,
             "date_to": date_to,
             "metrics": metrics
@@ -250,77 +216,11 @@ class OzonPerformanceClient:
         date_to = datetime.utcnow()
         date_from = date_to - timedelta(days=days)
         
-        return await self.get_campaign_analytics(
+        return await self.get_campaign_statistics(
             campaign_id,
             date_from.strftime("%Y-%m-%d"),
             date_to.strftime("%Y-%m-%d")
         )
-
-    # ============================================
-    # Products in Campaign (Товары в кампании)
-    # ============================================
-
-    async def get_campaign_products(self, campaign_id: int) -> dict:
-        """Получить товары в кампании"""
-        return await self._request("GET", f"/api/v1/campaigns/{campaign_id}/products")
-
-    async def add_products_to_campaign(self, campaign_id: int, product_ids: list[int]) -> dict:
-        """Добавить товары в кампанию"""
-        return await self._request("POST", f"/api/v1/campaigns/{campaign_id}/products", {
-            "product_ids": product_ids
-        })
-
-    async def remove_products_from_campaign(self, campaign_id: int, product_ids: list[int]) -> dict:
-        """Удалить товары из кампании"""
-        return await self._request("DELETE", f"/api/v1/campaigns/{campaign_id}/products", {
-            "product_ids": product_ids
-        })
-
-    # ============================================
-    # Campaign Types (Типы кампаний)
-    # ============================================
-
-    async def get_campaign_types(self) -> dict:
-        """Получить доступные типы кампаний"""
-        return await self._request("GET", "/api/v1/campaign-types")
-
-    async def create_search_campaign(self, name: str, product_ids: list[int], budget: float) -> dict:
-        """Создать кампанию поиска"""
-        return await self.create_campaign({
-            "name": name,
-            "type": "search",
-            "products": product_ids,
-            "budget": {
-                "amount": budget,
-                "period": "daily"
-            }
-        })
-
-    async def create_product_campaign(self, name: str, product_ids: list[int], budget: float) -> dict:
-        """Создать кампанию продвижения товаров"""
-        return await self.create_campaign({
-            "name": name,
-            "type": "product_shelf",
-            "products": product_ids,
-            "budget": {
-                "amount": budget,
-                "period": "daily"
-            }
-        })
-
-    # ============================================
-    # Optimization (Оптимизация)
-    # ============================================
-
-    async def get_optimization_recommendations(self, campaign_id: int) -> dict:
-        """Получить рекомендации по оптимизации"""
-        return await self._request("GET", f"/api/v1/campaigns/{campaign_id}/recommendations")
-
-    async def auto_optimize_campaign(self, campaign_id: int, strategy: str = "balanced") -> dict:
-        """Автоматическая оптимизация кампании"""
-        return await self._request("POST", f"/api/v1/campaigns/{campaign_id}/optimize", {
-            "strategy": strategy  # balanced, aggressive, conservative
-        })
 
     # ============================================
     # Test connection
@@ -329,6 +229,13 @@ class OzonPerformanceClient:
     async def test_connection(self) -> dict:
         """Проверить подключение к Performance API"""
         try:
+            # Сбрасываем токен и сессию
+            self._access_token = None
+            self._token_expires_at = None
+            await self.close()
+            
+            logger.info(f"Тест Performance API: Client-Id={self.client_id}")
+            
             # Пытаемся получить токен
             await self._get_access_token()
             
@@ -337,16 +244,42 @@ class OzonPerformanceClient:
             
             return {
                 "success": True,
-                "message": "Подключение к OZON Performance API успешно",
-                "token_valid": True,
-                "campaigns_accessible": True
+                "message": "✅ Подключение к Performance API успешно!",
+                "details": {
+                    "token_valid": True,
+                    "campaigns_accessible": True,
+                    "endpoint": "/api/client/campaign/"
+                }
             }
+        except OzonPerformanceAPIError as e:
+            error_msg = f"Performance API ошибка {e.status_code}: {e.message}"
+            logger.error(error_msg)
+            
+            if e.status_code == 401:
+                return {
+                    "success": False,
+                    "message": "❌ Неверные Client ID или Client Secret для Performance API",
+                    "details": {"status_code": 401, "hint": "Проверьте ключи в разделе Реклама → API"}
+                }
+            elif e.status_code == 403:
+                return {
+                    "success": False,
+                    "message": "❌ Доступ к Performance API запрещён",
+                    "details": {"status_code": 403, "hint": "Нет прав доступа"}
+                }
+            else:
+                return {
+                    "success": False,
+                    "message": error_msg,
+                    "details": {"status_code": e.status_code}
+                }
         except Exception as e:
+            error_msg = f"Ошибка подключения: {str(e)}"
+            logger.error(f"Performance API test failed: {e}")
             return {
                 "success": False,
-                "message": f"Ошибка подключения: {str(e)}",
-                "token_valid": False,
-                "campaigns_accessible": False
+                "message": error_msg,
+                "details": {"error_type": "unknown"}
             }
 
 

@@ -9,6 +9,7 @@ interface ConnectionStatus {
   success: boolean;
   message: string;
   testing?: boolean;
+  details?: any;
 }
 
 interface SettingsStatus {
@@ -167,16 +168,29 @@ function OzonSellerForm({ onRefresh }: { onRefresh: () => void }) {
         body: JSON.stringify({ client_id: clientId, api_key: apiKey }),
       });
       
-      const data = await response.json();
-      
-      if (response.ok) {
-        setStatus({ success: true, message: data.message });
-        onRefresh();
-      } else {
-        setStatus({ success: false, message: data.detail || 'Ошибка сохранения' });
+      if (!response.ok) {
+        const errorText = await response.text();
+        let errorMessage = `HTTP ${response.status}`;
+        try {
+          const errorData = JSON.parse(errorText);
+          errorMessage = errorData.detail || errorData.message || errorMessage;
+        } catch {
+          errorMessage = errorText || errorMessage;
+        }
+        setStatus({ success: false, message: `Ошибка сохранения: ${errorMessage}` });
+        setSaving(false);
+        return;
       }
+      
+      const data = await response.json();
+      setStatus({ success: true, message: data.message });
+      onRefresh();
     } catch (error) {
-      setStatus({ success: false, message: 'Ошибка подключения к серверу' });
+      const errorMsg = error instanceof Error ? error.message : 'Неизвестная ошибка';
+      setStatus({ 
+        success: false, 
+        message: `Не удалось подключиться к серверу. Убедитесь что backend запущен на порту 8000. Детали: ${errorMsg}` 
+      });
     } finally {
       setSaving(false);
     }
@@ -190,10 +204,27 @@ function OzonSellerForm({ onRefresh }: { onRefresh: () => void }) {
         method: 'POST',
       });
       
+      if (!response.ok) {
+        const errorText = await response.text();
+        let errorMessage = `HTTP ${response.status}`;
+        try {
+          const errorData = JSON.parse(errorText);
+          errorMessage = errorData.detail || errorData.message || errorMessage;
+        } catch {
+          errorMessage = errorText || errorMessage;
+        }
+        setStatus({ success: false, message: `Ошибка сервера: ${errorMessage}` });
+        return;
+      }
+      
       const data = await response.json();
-      setStatus({ success: data.success, message: data.message });
+      setStatus({ success: data.success, message: data.message, details: data.details });
     } catch (error) {
-      setStatus({ success: false, message: 'Ошибка подключения к серверу' });
+      const errorMsg = error instanceof Error ? error.message : 'Неизвестная ошибка';
+      setStatus({ 
+        success: false, 
+        message: `Не удалось подключиться к серверу. Убедитесь что backend запущен. Детали: ${errorMsg}` 
+      });
     }
   };
 
@@ -278,16 +309,29 @@ function OzonPerformanceForm({ onRefresh }: { onRefresh: () => void }) {
         body: JSON.stringify({ client_id: clientId, client_secret: clientSecret }),
       });
       
-      const data = await response.json();
-      
-      if (response.ok) {
-        setStatus({ success: true, message: data.message });
-        onRefresh();
-      } else {
-        setStatus({ success: false, message: data.detail || 'Ошибка сохранения' });
+      if (!response.ok) {
+        const errorText = await response.text();
+        let errorMessage = `HTTP ${response.status}`;
+        try {
+          const errorData = JSON.parse(errorText);
+          errorMessage = errorData.detail || errorData.message || errorMessage;
+        } catch {
+          errorMessage = errorText || errorMessage;
+        }
+        setStatus({ success: false, message: `Ошибка сохранения: ${errorMessage}` });
+        setSaving(false);
+        return;
       }
+      
+      const data = await response.json();
+      setStatus({ success: true, message: data.message });
+      onRefresh();
     } catch (error) {
-      setStatus({ success: false, message: 'Ошибка подключения к серверу' });
+      const errorMsg = error instanceof Error ? error.message : 'Неизвестная ошибка';
+      setStatus({ 
+        success: false, 
+        message: `Не удалось подключиться к серверу. Убедитесь что backend запущен. Детали: ${errorMsg}` 
+      });
     } finally {
       setSaving(false);
     }
@@ -301,10 +345,27 @@ function OzonPerformanceForm({ onRefresh }: { onRefresh: () => void }) {
         method: 'POST',
       });
       
+      if (!response.ok) {
+        const errorText = await response.text();
+        let errorMessage = `HTTP ${response.status}`;
+        try {
+          const errorData = JSON.parse(errorText);
+          errorMessage = errorData.detail || errorData.message || errorMessage;
+        } catch {
+          errorMessage = errorText || errorMessage;
+        }
+        setStatus({ success: false, message: `Ошибка сервера: ${errorMessage}` });
+        return;
+      }
+      
       const data = await response.json();
-      setStatus({ success: data.success, message: data.message });
+      setStatus({ success: data.success, message: data.message, details: data.details });
     } catch (error) {
-      setStatus({ success: false, message: 'Ошибка подключения к серверу' });
+      const errorMsg = error instanceof Error ? error.message : 'Неизвестная ошибка';
+      setStatus({ 
+        success: false, 
+        message: `Не удалось подключиться к серверу. Убедитесь что backend запущен. Детали: ${errorMsg}` 
+      });
     }
   };
 
@@ -395,16 +456,29 @@ function GeminiForm({ onRefresh }: { onRefresh: () => void }) {
         body: JSON.stringify({ api_key: apiKey }),
       });
       
-      const data = await response.json();
-      
-      if (response.ok) {
-        setStatus({ success: true, message: data.message });
-        onRefresh();
-      } else {
-        setStatus({ success: false, message: data.detail || 'Ошибка сохранения' });
+      if (!response.ok) {
+        const errorText = await response.text();
+        let errorMessage = `HTTP ${response.status}`;
+        try {
+          const errorData = JSON.parse(errorText);
+          errorMessage = errorData.detail || errorData.message || errorMessage;
+        } catch {
+          errorMessage = errorText || errorMessage;
+        }
+        setStatus({ success: false, message: `Ошибка сохранения: ${errorMessage}` });
+        setSaving(false);
+        return;
       }
+      
+      const data = await response.json();
+      setStatus({ success: true, message: data.message });
+      onRefresh();
     } catch (error) {
-      setStatus({ success: false, message: 'Ошибка подключения к серверу' });
+      const errorMsg = error instanceof Error ? error.message : 'Неизвестная ошибка';
+      setStatus({ 
+        success: false, 
+        message: `Не удалось подключиться к серверу. Убедитесь что backend запущен. Детали: ${errorMsg}` 
+      });
     } finally {
       setSaving(false);
     }
@@ -418,10 +492,27 @@ function GeminiForm({ onRefresh }: { onRefresh: () => void }) {
         method: 'POST',
       });
       
+      if (!response.ok) {
+        const errorText = await response.text();
+        let errorMessage = `HTTP ${response.status}`;
+        try {
+          const errorData = JSON.parse(errorText);
+          errorMessage = errorData.detail || errorData.message || errorMessage;
+        } catch {
+          errorMessage = errorText || errorMessage;
+        }
+        setStatus({ success: false, message: `Ошибка сервера: ${errorMessage}` });
+        return;
+      }
+      
       const data = await response.json();
-      setStatus({ success: data.success, message: data.message });
+      setStatus({ success: data.success, message: data.message, details: data.details });
     } catch (error) {
-      setStatus({ success: false, message: 'Ошибка подключения к серверу' });
+      const errorMsg = error instanceof Error ? error.message : 'Неизвестная ошибка';
+      setStatus({ 
+        success: false, 
+        message: `Не удалось подключиться к серверу. Убедитесь что backend запущен. Детали: ${errorMsg}` 
+      });
     }
   };
 
