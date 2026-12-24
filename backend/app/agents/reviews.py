@@ -4,8 +4,9 @@ OZON AI Team — Reviews Agent (Агент отзывов и вопросов)
 Работает через OZON Seller API
 """
 from app.agents.base import BaseAgent
-from app.tools.ozon_api import ozon_api
+from app.tools.ozon_api import ozon_api, OzonSubscriptionError
 from app.tools.llm_pool import llm_pool
+from app.tools.browser import browser_manager
 
 
 class ReviewsAgent(BaseAgent):
@@ -43,30 +44,38 @@ class ReviewsAgent(BaseAgent):
         await self.update_progress(20)
         await self._log("info", f"Загружаю вопрос {question_id}...")
 
-        # Получаем список вопросов
+        # Получаем список вопросов (с fallback на браузер при ошибке подписки)
+        question_data = None
+        data_source = "api"
+
         try:
             questions = await ozon_api.get_questions(status="new", limit=50)
-            question_data = None
-            
-            for q in questions.get("questions", []):
-                if q.get("id") == question_id:
-                    question_data = q
-                    break
-            
-            if not question_data:
-                raise ValueError(f"Вопрос {question_id} не найден")
-            
-            await self.update_progress(40)
-            await self._log("info", "Генерирую ответ через LLM...")
-            
+
+        except OzonSubscriptionError as e:
+            await self._log("warning", f"OZON API недоступен (требуется Premium Plus): {e}")
+            await self._log("info", "Переключаюсь на парсинг вопросов через браузер (seller.ozon.ru)...")
+            questions = await browser_manager.get_seller_questions(limit=50)
+            data_source = "browser"
+
         except Exception as e:
             await self._log("error", f"Ошибка загрузки вопроса: {e}")
             raise
 
+        for q in questions.get("questions", []):
+            if q.get("id") == question_id:
+                question_data = q
+                break
+
+        if not question_data:
+            raise ValueError(f"Вопрос {question_id} не найден (источник: {data_source})")
+
+        await self.update_progress(40)
+        await self._log("info", f"Вопрос найден (источник: {data_source}). Генерирую ответ через LLM...")
+
         # Получаем информацию о товаре
         product_id = question_data.get("product_id")
         product_info = {}
-        
+
         if product_id:
             try:
                 product_info = await ozon_api.get_product_info(product_id)
@@ -75,7 +84,7 @@ class ReviewsAgent(BaseAgent):
 
         # Генерируем ответ через LLM
         question_text = question_data.get("text", "")
-        
+
         answer = await llm_pool.answer_customer_question(
             question=question_text,
             product_info=product_info
@@ -102,25 +111,33 @@ class ReviewsAgent(BaseAgent):
         await self.update_progress(30)
         await self._log("info", f"Анализирую отзыв {review_id}...")
 
-        # Получаем отзывы
+        # Получаем список отзывов (с fallback на браузер при ошибке подписки)
+        review_data = None
+        data_source = "api"
+
         try:
             reviews = await ozon_api.get_reviews(limit=50)
-            review_data = None
-            
-            for r in reviews.get("reviews", []):
-                if r.get("id") == review_id:
-                    review_data = r
-                    break
-            
-            if not review_data:
-                raise ValueError(f"Отзыв {review_id} не найден")
-            
-            await self.update_progress(60)
-            await self._log("info", "Классифицирую тональность...")
-            
+
+        except OzonSubscriptionError as e:
+            await self._log("warning", f"OZON API недоступен (требуется Premium Plus): {e}")
+            await self._log("info", "Переключаюсь на парсинг отзывов через браузер (seller.ozon.ru)...")
+            reviews = await browser_manager.get_seller_reviews(limit=50)
+            data_source = "browser"
+
         except Exception as e:
             await self._log("error", f"Ошибка загрузки отзыва: {e}")
             raise
+
+        for r in reviews.get("reviews", []):
+            if r.get("id") == review_id:
+                review_data = r
+                break
+
+        if not review_data:
+            raise ValueError(f"Отзыв {review_id} не найден (источник: {data_source})")
+
+        await self.update_progress(60)
+        await self._log("info", f"Отзыв найден (источник: {data_source}). Классифицирую тональность...")
 
         # Анализ отзыва через LLM
         review_text = review_data.get("text", "")
@@ -161,28 +178,36 @@ class ReviewsAgent(BaseAgent):
         await self.update_progress(30)
         await self._log("info", "Проверяю рейтинг магазина...")
 
-        # Получаем отзывы для расчёта рейтинга
+        # Получаем отзывы для расчёта рейтинга (с fallback на браузер)
+        data_source = "api"
+
         try:
             reviews = await ozon_api.get_reviews(limit=100)
-            
-            await self.update_progress(60)
-            await self._log("info", "Рассчитываю средний рейтинг...")
-            
-            # Рассчитываем средний рейтинг
-            review_list = reviews.get("reviews", [])
-            if review_list:
-                avg_rating = sum(r.get("rating", 0) for r in review_list) / len(review_list)
-            else:
-                avg_rating = 0
-            
-            await self.update_progress(100)
-            await self._log("success", f"✓ Рейтинг магазина: {avg_rating:.1f}/5.0")
-            
+
+        except OzonSubscriptionError as e:
+            await self._log("warning", f"OZON API недоступен (требуется Premium Plus): {e}")
+            await self._log("info", "Переключаюсь на парсинг отзывов через браузер (seller.ozon.ru)...")
+            reviews = await browser_manager.get_seller_reviews(limit=100)
+            data_source = "browser"
+
         except Exception as e:
             await self._log("error", f"Ошибка проверки рейтинга: {e}")
             raise
 
-        return {"status": "completed", "rating": avg_rating, "reviews_count": len(review_list)}
+        await self.update_progress(60)
+        await self._log("info", f"Источник отзывов: {data_source}")
+
+        # Рассчитываем средний рейтинг
+        review_list = reviews.get("reviews", [])
+        if review_list:
+            avg_rating = sum(r.get("rating", 0) for r in review_list) / len(review_list)
+        else:
+            avg_rating = 0
+
+        await self.update_progress(100)
+        await self._log("success", f"✓ Рейтинг магазина: {avg_rating:.1f}/5.0")
+
+        return {"status": "completed", "rating": avg_rating, "reviews_count": len(review_list), "source": data_source}
 
     async def _batch_answer(self, task: dict) -> dict:
         """Массовая обработка вопросов"""
@@ -191,17 +216,26 @@ class ReviewsAgent(BaseAgent):
         await self.update_progress(5)
         await self._log("info", f"Загружаю новые вопросы (до {limit})...")
 
-        # Получаем новые вопросы
+        # Получаем новые вопросы (с fallback на браузер при ошибке подписки)
+        data_source = "api"
+
         try:
             questions = await ozon_api.get_questions(status="new", limit=limit)
             question_list = questions.get("questions", [])
-            
-            await self.update_progress(10)
-            await self._log("info", f"Найдено {len(question_list)} новых вопросов")
-            
+
+        except OzonSubscriptionError as e:
+            await self._log("warning", f"OZON API недоступен (требуется Premium Plus): {e}")
+            await self._log("info", "Переключаюсь на парсинг вопросов через браузер (seller.ozon.ru)...")
+            questions = await browser_manager.get_seller_questions(limit=limit)
+            question_list = questions.get("questions", [])
+            data_source = "browser"
+
         except Exception as e:
             await self._log("error", f"Ошибка загрузки вопросов: {e}")
             raise
+
+        await self.update_progress(10)
+        await self._log("info", f"Найдено {len(question_list)} новых вопросов (источник: {data_source})")
 
         answered_count = 0
         for idx, question in enumerate(question_list):
@@ -209,7 +243,7 @@ class ReviewsAgent(BaseAgent):
             if not question_id:
                 continue
 
-            progress = 10 + int((idx / len(question_list)) * 90)
+            progress = 10 + int((idx / max(len(question_list), 1)) * 90)
             await self.update_progress(progress)
             await self._log("info", f"Отвечаю на вопрос {idx + 1}/{len(question_list)}: {question_id}")
 
@@ -217,7 +251,7 @@ class ReviewsAgent(BaseAgent):
                 # Получаем информацию о товаре
                 product_id = question.get("product_id")
                 product_info = {}
-                
+
                 if product_id:
                     try:
                         product_info = await ozon_api.get_product_info(product_id)
@@ -241,6 +275,6 @@ class ReviewsAgent(BaseAgent):
                 continue
 
         await self.update_progress(100)
-        await self._log("success", f"✓ Обработано {answered_count}/{len(question_list)} вопросов")
-        
-        return {"status": "completed", "answered": answered_count, "total": len(question_list)}
+        await self._log("success", f"✓ Обработано {answered_count}/{len(question_list)} вопросов (источник: {data_source})")
+
+        return {"status": "completed", "answered": answered_count, "total": len(question_list), "source": data_source}

@@ -4,8 +4,9 @@ OZON AI Team — Analytics Agent (Агент аналитики)
 Работает через OZON Seller API
 """
 from app.agents.base import BaseAgent
-from app.tools.ozon_api import ozon_api
+from app.tools.ozon_api import ozon_api, OzonSubscriptionError
 from app.tools.llm_pool import llm_pool
+from app.tools.browser import browser_manager
 from datetime import datetime, timedelta
 
 
@@ -46,6 +47,7 @@ class AnalyticsAgent(BaseAgent):
         date_to = datetime.utcnow()
         date_from = date_to - timedelta(days=days)
         
+        # Получаем аналитику через API, при ошибке подписки — через браузер
         try:
             analytics = await ozon_api.get_analytics_data(
                 date_from=date_from.strftime("%Y-%m-%d"),
@@ -53,13 +55,30 @@ class AnalyticsAgent(BaseAgent):
                 metrics=["revenue", "ordered_units"],
                 dimension=["sku"]
             )
-            
-            await self.update_progress(40)
-            await self._log("info", f"Загружено {len(analytics.get('data', []))} записей")
-            
+            data_source = "api"
+
+        except OzonSubscriptionError as e:
+            await self._log("warning", f"OZON API недоступен (требуется Premium Plus): {e}")
+            await self._log("info", "Переключаюсь на парсинг через браузер (seller.ozon.ru)...")
+            analytics = await browser_manager.get_seller_analytics(
+                date_from=date_from.strftime("%Y-%m-%d"),
+                date_to=date_to.strftime("%Y-%m-%d"),
+            )
+            data_source = "browser"
+
         except Exception as e:
             await self._log("error", f"Ошибка загрузки аналитики: {e}")
             raise
+
+        await self.update_progress(40)
+        if data_source == "browser":
+            data_records = []
+            revenue = analytics.get("revenue", 0)
+            orders = analytics.get("orders", 0)
+            await self._log("info", f"Аналитика из браузера: выручка={revenue}, заказы={orders}")
+        else:
+            data_records = analytics.get("result", {}).get("data", [])
+            await self._log("info", f"Загружено {len(data_records)} записей")
 
         await self.update_progress(60)
         await self._log("info", "Выполняю ABC-классификацию...")
@@ -67,7 +86,7 @@ class AnalyticsAgent(BaseAgent):
         # ABC-анализ через LLM
         prompt = f"""Проведи ABC-анализ ассортимента на основе данных о продажах.
 
-Данные:
+Данные (источник: {data_source}):
 {analytics}
 
 Классифицируй товары по группам:
@@ -111,18 +130,28 @@ class AnalyticsAgent(BaseAgent):
                 metrics=["revenue", "ordered_units", "returns"],
                 dimension=["day"]
             )
-            
-            await self.update_progress(50)
-            await self._log("info", "Анализирую данные с помощью LLM...")
-            
+            data_source = "api"
+
+        except OzonSubscriptionError as e:
+            await self._log("warning", f"OZON API недоступен (требуется Premium Plus): {e}")
+            await self._log("info", "Переключаюсь на парсинг через браузер (seller.ozon.ru)...")
+            analytics = await browser_manager.get_seller_analytics(
+                date_from=date_from.strftime("%Y-%m-%d"),
+                date_to=date_to.strftime("%Y-%m-%d"),
+            )
+            data_source = "browser"
+
         except Exception as e:
             await self._log("error", f"Ошибка загрузки данных: {e}")
             raise
 
+        await self.update_progress(50)
+        await self._log("info", f"Источник данных: {data_source}")
+
         # Анализ через LLM
         prompt = f"""Проанализируй данные о продажах и создай краткий отчёт.
 
-Данные за {days} дней:
+Данные за {days} дней (источник: {data_source}):
 {analytics}
 
 Предоставь:
@@ -162,18 +191,28 @@ class AnalyticsAgent(BaseAgent):
                 metrics=["ordered_units"],
                 dimension=["day", "sku"]
             )
-            
-            await self.update_progress(50)
-            await self._log("info", "Строю прогноз спроса...")
-            
+            data_source = "api"
+
+        except OzonSubscriptionError as e:
+            await self._log("warning", f"OZON API недоступен (требуется Premium Plus): {e}")
+            await self._log("info", "Переключаюсь на парсинг через браузер (seller.ozon.ru)...")
+            analytics = await browser_manager.get_seller_analytics(
+                date_from=date_from.strftime("%Y-%m-%d"),
+                date_to=date_to.strftime("%Y-%m-%d"),
+            )
+            data_source = "browser"
+
         except Exception as e:
             await self._log("error", f"Ошибка загрузки данных: {e}")
             raise
 
+        await self.update_progress(50)
+        await self._log("info", f"Источник данных: {data_source}")
+
         # Прогноз через LLM
         prompt = f"""На основе исторических данных о продажах сделай прогноз спроса на следующие 7 дней.
 
-Исторические данные:
+Исторические данные (источник: {data_source}):
 {analytics}
 
 Предоставь:
@@ -218,18 +257,28 @@ class AnalyticsAgent(BaseAgent):
                 metrics=["revenue", "ordered_units"],
                 dimension=["sku", "day"]
             )
-            
-            await self.update_progress(60)
-            await self._log("info", "Выявляю тренды с помощью LLM...")
-            
+            data_source = "api"
+
+        except OzonSubscriptionError as e:
+            await self._log("warning", f"OZON API недоступен (требуется Premium Plus): {e}")
+            await self._log("info", "Переключаюсь на парсинг через браузер (seller.ozon.ru)...")
+            analytics = await browser_manager.get_seller_analytics(
+                date_from=date_from.strftime("%Y-%m-%d"),
+                date_to=date_to.strftime("%Y-%m-%d"),
+            )
+            data_source = "browser"
+
         except Exception as e:
             await self._log("error", f"Ошибка загрузки данных: {e}")
             raise
 
+        await self.update_progress(60)
+        await self._log("info", f"Источник данных: {data_source}")
+
         # Анализ трендов через LLM
         prompt = f"""Проанализируй данные о продажах и выяви основные тренды.
 
-Данные за {days} дней:
+Данные за {days} дней (источник: {data_source}):
 {analytics}
 
 Предоставь:

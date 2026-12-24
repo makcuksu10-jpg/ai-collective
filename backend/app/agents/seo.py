@@ -4,7 +4,7 @@ OZON AI Team — SEO Agent (Агент SEO и позиций)
 Работает через Playwright для парсинга поиска OZON
 """
 from app.agents.base import BaseAgent
-from app.tools.ozon_api import ozon_api
+from app.tools.ozon_api import ozon_api, OzonSubscriptionError
 from app.tools.browser import browser_manager
 from app.tools.llm_pool import llm_pool
 
@@ -47,35 +47,55 @@ class SeoAgent(BaseAgent):
             await self.update_progress(10)
             await self._log("info", f"Загружаю товар {product_id}...")
             
+            product_info = None
+            product_name = ""
+            data_source = "api"
+
             try:
-                product_info = await ozon_api.get_product_info(product_id)
+                product_info_response = await ozon_api.get_product_info_list([product_id])
+                product_items = product_info_response.get("items", [])
+                if not product_items:
+                    raise ValueError(f"Товар {product_id} не найден")
+                product_info = product_items[0]
                 product_name = product_info.get("name", "")
-                
-                # Генерируем ключевые слова через LLM
-                await self.update_progress(20)
-                await self._log("info", "Генерирую ключевые слова...")
-                
-                prompt = f"""Для товара "{product_name}" предложи 10 основных поисковых запросов, 
+
+            except OzonSubscriptionError as e:
+                await self._log("warning", f"OZON API недоступен (требуется Premium Plus): {e}")
+                await self._log("info", "Пытаюсь получить данные товара через браузер (ozon.ru)...")
+                page_data = await browser_manager.get_product_page_data(str(product_id))
+                if page_data and not page_data.get("error"):
+                    product_name = page_data.get("title", "")
+                    product_info = {"name": product_name, "id": product_id}
+                    data_source = "browser"
+                else:
+                    await self._log("error", f"Не удалось загрузить товар через браузер: {page_data.get('error')}")
+                    raise
+
+            except Exception as e:
+                await self._log("error", f"Ошибка загрузки товара: {e}")
+                raise
+
+            await self.update_progress(20)
+            await self._log("info", f"Товар загружен (источник: {data_source}). Генерирую ключевые слова...")
+
+            if product_name:
+                prompt = f"""Для товара "{product_name}" предложи 10 основных поисковых запросов,
                 которые покупатели используют для поиска таких товаров на OZON.
-                
+
                 Верни JSON: {{"keywords": ["запрос1", "запрос2", ...]}}"""
-                
+
                 result = await llm_pool.generate(
                     prompt=prompt,
                     model="gemini-flash",
                     temperature=0.5
                 )
-                
+
                 import json
                 try:
                     keywords_data = json.loads(result.text)
                     keywords = keywords_data.get("keywords", [])[:10]
                 except:
                     keywords = [product_name]
-                
-            except Exception as e:
-                await self._log("error", f"Ошибка загрузки товара: {e}")
-                raise
 
         await self.update_progress(30)
         await self._log("info", f"Проверяю позиции по {len(keywords)} ключевым словам...")
@@ -87,31 +107,28 @@ class SeoAgent(BaseAgent):
             await self._log("info", f"Парсинг выдачи по '{keyword}'...")
 
             try:
-                # Парсим поиск через браузер
-                search_results = await browser_manager.get_search_positions(
+                # Ищем позицию товара через браузер на ozon.ru
+                position_data = await browser_manager.get_product_position_on_ozon_ru(
                     keyword=keyword,
-                    max_pages=2
+                    product_id=str(product_id),
+                    max_pages=2,
                 )
-                
-                # Ищем наш товар в результатах
-                position = None
-                for item in search_results:
-                    # Проверяем по названию или ID
-                    if str(product_id) in str(item) or product_id in item.get("title", ""):
-                        position = item.get("position")
-                        break
-                
+
+                position = position_data.get("position")
+                found = position_data.get("found", False)
+
                 positions.append({
                     "keyword": keyword,
                     "position": position,
-                    "found": position is not None
+                    "found": found,
+                    "source": "ozon.ru browser",
                 })
-                
-                if position:
+
+                if found:
                     await self._log("success", f"✓ '{keyword}': позиция {position}")
                 else:
                     await self._log("info", f"✗ '{keyword}': не найден в ТОП-72")
-                
+
             except Exception as e:
                 await self._log("warning", f"Ошибка парсинга '{keyword}': {e}")
                 positions.append({
@@ -149,8 +166,11 @@ class SeoAgent(BaseAgent):
                 
                 if items:
                     # Берём название первого товара
-                    first_product = await ozon_api.get_product_info(items[0].get("product_id"))
-                    product_name = first_product.get("name", "")
+                    first_product_response = await ozon_api.get_product_info_list([items[0].get("product_id")])
+                    first_product_items = first_product_response.get("items", [])
+                    if first_product_items:
+                        first_product = first_product_items[0]
+                        product_name = first_product.get("name", "")
                 
             except Exception as e:
                 await self._log("error", f"Ошибка загрузки товаров: {e}")
@@ -259,20 +279,16 @@ class SeoAgent(BaseAgent):
                 positions = []
                 for keyword in keywords:
                     try:
-                        search_results = await browser_manager.get_search_positions(
+                        position_data = await browser_manager.get_product_position_on_ozon_ru(
                             keyword=keyword,
-                            max_pages=2
+                            product_id=str(product_id),
+                            max_pages=2,
                         )
-                        
-                        position = None
-                        for item in search_results:
-                            if str(product_id) in str(item):
-                                position = item.get("position")
-                                break
-                        
+
                         positions.append({
                             "keyword": keyword,
-                            "position": position
+                            "position": position_data.get("position"),
+                            "found": position_data.get("found", False),
                         })
                     except Exception as e:
                         positions.append({

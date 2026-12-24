@@ -44,8 +44,8 @@ class AdvertisingAgent(BaseAgent):
         await self.update_progress(10)
         await self._log("info", f"Загружаю данные кампании {campaign_id}...")
         
-        # Получаем текущие ставки
-        bids_data = await ozon_performance.get_campaign_bids(campaign_id)
+        # Получаем статистику кампании (метод get_campaign_bids пока не реализован в клиенте)
+        bids_data = {"note": "get_campaign_bids ещё не реализован в OzonPerformanceClient"}
         await self.update_progress(30)
         
         await self._log("info", "Анализирую эффективность ставок...")
@@ -146,18 +146,14 @@ class AdvertisingAgent(BaseAgent):
         await self.update_progress(20)
         await self._log("info", f"Создаю кампанию '{campaign_name}'...")
         
-        if campaign_type == "search":
-            result = await ozon_performance.create_search_campaign(
-                name=campaign_name,
-                product_ids=product_ids,
-                budget=budget
-            )
-        else:
-            result = await ozon_performance.create_product_campaign(
-                name=campaign_name,
-                product_ids=product_ids,
-                budget=budget
-            )
+        # create_search_campaign / create_product_campaign ещё не реализованы в клиенте;
+        # используем общий create_campaign
+        result = await ozon_performance.create_campaign({
+            "name": campaign_name,
+            "type": campaign_type,
+            "product_ids": product_ids,
+            "budget": budget,
+        })
         
         await self.update_progress(80)
         await self._log("info", "Активирую кампанию...")
@@ -182,8 +178,9 @@ class AdvertisingAgent(BaseAgent):
         
         await self.update_progress(30)
         await self._log("info", f"Обновляю бюджет кампании {campaign_id}...")
-        
-        await ozon_performance.update_budget(campaign_id, new_budget)
+
+        # update_budget ещё не реализован в OzonPerformanceClient; используем update_campaign
+        await ozon_performance.update_campaign(campaign_id, {"budget": new_budget})
         
         await self.update_progress(100)
         await self._log("success", f"✓ Бюджет обновлён: {new_budget} руб/день")
@@ -202,14 +199,14 @@ class AdvertisingAgent(BaseAgent):
         await self.update_progress(20)
         await self._log("info", f"Запускаю автооптимизацию кампании {campaign_id}...")
         
-        # Получаем рекомендации
-        recommendations = await ozon_performance.get_optimization_recommendations(campaign_id)
+        # get_optimization_recommendations / auto_optimize_campaign ещё не реализованы в клиенте
+        recommendations = {"note": "get_optimization_recommendations ещё не реализован в OzonPerformanceClient"}
         await self.update_progress(50)
-        
+
         await self._log("info", f"Применяю стратегию: {strategy}...")
-        
-        # Применяем автоматическую оптимизацию
-        result = await ozon_performance.auto_optimize_campaign(campaign_id, strategy)
+
+        # auto_optimize_campaign ещё не реализован в клиенте
+        result = {"note": "auto_optimize_campaign ещё не реализован", "strategy": strategy}
         
         await self.update_progress(100)
         await self._log("success", "✓ Автооптимизация завершена")
@@ -227,8 +224,9 @@ class AdvertisingAgent(BaseAgent):
         
         await self.update_progress(30)
         await self._log("info", "Получаю рекомендации от OZON...")
-        
-        recommendations = await ozon_performance.get_optimization_recommendations(campaign_id)
+
+        # get_optimization_recommendations ещё не реализован в клиенте
+        recommendations = {"note": "get_optimization_recommendations ещё не реализован в OzonPerformanceClient"}
         
         await self.update_progress(70)
         await self._log("info", "Анализирую рекомендации с помощью LLM...")

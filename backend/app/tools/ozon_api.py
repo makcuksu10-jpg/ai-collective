@@ -22,6 +22,13 @@ class OzonAPIError(Exception):
         super().__init__(f"OZON API Error {status_code}: {message}")
 
 
+class OzonSubscriptionError(OzonAPIError):
+    """Ошибка подписки OZON (требуется Premium Plus)"""
+    def __init__(self, message: str, response_data: dict = None):
+        super().__init__(403, message, response_data)
+        self.is_subscription = True
+
+
 class OzonAPIClient:
     """Клиент OZON Seller API с рабочими эндпоинтами"""
 
@@ -89,7 +96,7 @@ class OzonAPIClient:
 
                 if response.status >= 400:
                     error_message = "Unknown error"
-                    
+
                     if isinstance(result, dict):
                         if "message" in result:
                             error_message = result["message"]
@@ -97,12 +104,33 @@ class OzonAPIClient:
                             error_message = result["error"]
                         elif "details" in result:
                             error_message = str(result["details"])
-                    
+
+                    # Определяем ошибку подписки Premium Plus
+                    is_subscription_error = (
+                        response.status == 403
+                        and any(
+                            keyword in error_message.lower()
+                            for keyword in [
+                                "premium",
+                                "подписка",
+                                "subscription",
+                                "plus",
+                                "доступ ограничен",
+                                "tariff",
+                                "тариф",
+                            ]
+                        )
+                    )
+
+                    if is_subscription_error:
+                        logger.warning(f"OZON API subscription error: {error_message} | path={path}")
+                        raise OzonSubscriptionError(error_message, result)
+
                     if response.status == 403:
                         error_message = f"Доступ запрещён. Проверьте Client-Id ({self.client_id}) и Api-Key"
                     elif response.status == 401:
                         error_message = f"Неавторизован. Проверьте Client-Id и Api-Key"
-                    
+
                     logger.error(f"OZON API error {response.status}: {error_message} | path={path}")
                     raise OzonAPIError(response.status, error_message, result)
 
@@ -171,6 +199,29 @@ class OzonAPIClient:
         return await self._request("POST", "/v1/product/import/prices", {
             "prices": prices
         })
+
+    async def get_product_info(self, product_id: int) -> dict:
+        """Получение информации о товаре по ID (обёртка над get_product_info_list)"""
+        response = await self.get_product_info_list(product_ids=[product_id])
+        items = response.get("items", [])
+        if not items:
+            return {}
+        return items[0]
+
+    async def get_product_description(self, product_id: int) -> dict:
+        """Получение описания товара — POST /v2/product/info/description"""
+        return await self._request("POST", "/v2/product/info/description", {
+            "product_id": [product_id],
+        })
+
+    async def update_product(self, product_id: int, data: dict) -> dict:
+        """Обновление карточки товара — POST /v2/product/info/update
+
+        data может содержать: name, description, и другие поля карточки.
+        """
+        payload = {"product_id": product_id}
+        payload.update(data)
+        return await self._request("POST", "/v2/product/info/update", payload)
 
     # ============================================
     # Остатки
@@ -309,6 +360,39 @@ class OzonAPIClient:
         """Товары в глобальных акциях"""
         return await self._request("POST", "/v1/actions/products", {
             "action_id": action_id,
+        })
+
+    # ============================================
+    # Вопросы покупателей
+    # ============================================
+
+    async def get_questions(self, status: str = "new", limit: int = 50) -> dict:
+        """Список вопросов покупателей — POST /v2/questions/list"""
+        return await self._request("POST", "/v2/questions/list", {
+            "filter": {
+                "status": status,
+            },
+            "last_id": "",
+            "limit": limit,
+        })
+
+    async def answer_question(self, question_id: int, answer_text: str) -> dict:
+        """Ответ на вопрос покупателя — POST /v2/questions/answer"""
+        return await self._request("POST", "/v2/questions/answer", {
+            "question_id": question_id,
+            "text": answer_text,
+        })
+
+    # ============================================
+    # Отзывы
+    # ============================================
+
+    async def get_reviews(self, limit: int = 50, last_id: str = "") -> dict:
+        """Список отзывов — POST /v1/reviews/list"""
+        return await self._request("POST", "/v1/reviews/list", {
+            "filter": {},
+            "last_id": last_id,
+            "limit": limit,
         })
 
     # ============================================

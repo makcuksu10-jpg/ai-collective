@@ -214,6 +214,213 @@ class BrowserManager:
             logger.error(f"Premium check error: {e}")
             return False
 
+    # ============================================
+    # Seller.ozon.ru — обход ограничений API (Premium Plus)
+    # ============================================
+
+    async def get_seller_analytics(self, date_from: str, date_to: str) -> dict:
+        """
+        Парсинг аналитики продаж из seller.ozon.ru через браузер.
+        Используется когда OZON API недоступен из-за отсутствия Premium Plus подписки.
+        """
+        page = await self._ensure_page()
+
+        try:
+            await page.goto("https://seller.ozon.ru/app/analytics", wait_until="domcontentloaded")
+            await page.wait_for_timeout(5000)
+
+            # Устанавливаем диапазон дат (попытка)
+            try:
+                date_from_input = await page.query_selector('input[placeholder*="Дата с"], input[name="dateFrom"], [data-widget="datePicker"] input')
+                if date_from_input:
+                    await date_from_input.fill(date_from)
+            except Exception:
+                pass
+
+            await page.wait_for_timeout(3000)
+
+            # Собираем видимые карточки с метриками
+            analytics = {
+                "revenue": 0,
+                "orders": 0,
+                "units": 0,
+                "source": "seller.ozon.ru browser",
+                "date_from": date_from,
+                "date_to": date_to,
+                "note": "Парсинг через браузер, данные могут быть неполными",
+            }
+
+            # Пытаемся найти выручку и заказы по общим селекторам
+            try:
+                revenue_els = await page.query_selector_all('[data-widget="statistic"] .value, .revenue-value, [data-testid="revenue"]')
+                if revenue_els:
+                    text = await revenue_els[0].inner_text()
+                    analytics["revenue"] = self._parse_number(text)
+            except Exception:
+                pass
+
+            return analytics
+
+        except Exception as e:
+            logger.error(f"Seller analytics browser error: {e}")
+            return {"error": str(e), "source": "seller.ozon.ru browser"}
+
+    async def get_seller_reviews(self, limit: int = 50) -> dict:
+        """
+        Парсинг отзывов из seller.ozon.ru через браузер.
+        """
+        page = await self._ensure_page()
+
+        try:
+            await page.goto("https://seller.ozon.ru/app/reviews", wait_until="domcontentloaded")
+            await page.wait_for_timeout(5000)
+
+            reviews = []
+            review_items = await page.query_selector_all('.review-item, [data-widget="reviewRow"], .reviews-list__item')
+
+            for item in review_items[:limit]:
+                try:
+                    text_el = await item.query_selector('.review-text, .text, [data-widget="reviewText"]')
+                    rating_el = await item.query_selector('.rating, .stars, [data-widget="rating"]')
+                    date_el = await item.query_selector('.date, .created-at, [data-widget="date"]')
+
+                    review_text = await text_el.inner_text() if text_el else ""
+                    rating = await rating_el.inner_text() if rating_el else "0"
+                    review_date = await date_el.inner_text() if date_el else ""
+
+                    reviews.append({
+                        "text": review_text.strip(),
+                        "rating": self._parse_number(rating),
+                        "date": review_date.strip(),
+                    })
+                except Exception:
+                    continue
+
+            return {
+                "reviews": reviews,
+                "total": len(reviews),
+                "source": "seller.ozon.ru browser",
+            }
+
+        except Exception as e:
+            logger.error(f"Seller reviews browser error: {e}")
+            return {"error": str(e), "reviews": [], "total": 0, "source": "seller.ozon.ru browser"}
+
+    async def get_seller_questions(self, limit: int = 50) -> dict:
+        """
+        Парсинг вопросов покупателей из seller.ozon.ru через браузер.
+        """
+        page = await self._ensure_page()
+
+        try:
+            await page.goto("https://seller.ozon.ru/app/questions", wait_until="domcontentloaded")
+            await page.wait_for_timeout(5000)
+
+            questions = []
+            question_items = await page.query_selector_all('.question-item, [data-widget="questionRow"], .questions-list__item')
+
+            for item in question_items[:limit]:
+                try:
+                    text_el = await item.query_selector('.question-text, .text, [data-widget="questionText"]')
+                    product_el = await item.query_selector('.product-name, .offer, [data-widget="productName"]')
+                    date_el = await item.query_selector('.date, .created-at, [data-widget="date"]')
+
+                    question_text = await text_el.inner_text() if text_el else ""
+                    product_name = await product_el.inner_text() if product_el else ""
+                    question_date = await date_el.inner_text() if date_el else ""
+
+                    questions.append({
+                        "text": question_text.strip(),
+                        "product_name": product_name.strip(),
+                        "date": question_date.strip(),
+                    })
+                except Exception:
+                    continue
+
+            return {
+                "questions": questions,
+                "total": len(questions),
+                "source": "seller.ozon.ru browser",
+            }
+
+        except Exception as e:
+            logger.error(f"Seller questions browser error: {e}")
+            return {"error": str(e), "questions": [], "total": 0, "source": "seller.ozon.ru browser"}
+
+    async def get_product_position_on_ozon_ru(
+        self,
+        keyword: str,
+        product_id: str = None,
+        offer_id: str = None,
+        max_pages: int = 5,
+    ) -> dict:
+        """
+        Ищет позицию конкретного товара в выдаче ozon.ru по ключевому слову.
+        product_id / offer_id — искомый товар.
+        """
+        page = await self._ensure_page()
+
+        result = {
+            "keyword": keyword,
+            "position": None,
+            "found": False,
+            "pages_checked": 0,
+            "source": "ozon.ru browser",
+        }
+
+        try:
+            for page_num in range(1, max_pages + 1):
+                url = f"https://www.ozon.ru/search/?text={keyword}&page={page_num}"
+                await page.goto(url, wait_until="domcontentloaded")
+                await page.wait_for_timeout(3000)
+
+                result["pages_checked"] = page_num
+
+                items = await page.query_selector_all('[data-widget="searchResultsV2"] .tile-root, .tile-root')
+
+                for idx, item in enumerate(items):
+                    try:
+                        title_el = await item.query_selector('.tile-title, .tile-header')
+                        link_el = await item.query_selector('a')
+
+                        title = await title_el.inner_text() if title_el else ""
+                        href = await link_el.get_attribute("href") if link_el else ""
+
+                        match = False
+                        if product_id and product_id in href:
+                            match = True
+                        if offer_id and offer_id.lower() in title.lower():
+                            match = True
+
+                        if match:
+                            position = (page_num - 1) * len(items) + idx + 1
+                            result["position"] = position
+                            result["found"] = True
+                            result["title"] = title.strip()
+                            result["href"] = href
+                            return result
+
+                    except Exception:
+                        continue
+
+        except Exception as e:
+            logger.error(f"Ozon.ru position search error: {e}")
+            result["error"] = str(e)
+
+        return result
+
+    def _parse_number(self, text: str) -> float:
+        """Извлечь число из строки (рубли, пробелы, символы валюты)"""
+        import re
+        if not text:
+            return 0.0
+        cleaned = re.sub(r"[^\d.,\-]", "", text)
+        cleaned = cleaned.replace(" ", "").replace(",", ".")
+        try:
+            return float(cleaned)
+        except ValueError:
+            return 0.0
+
     async def take_screenshot(self, name: str = "screenshot") -> str:
         """Сделать скриншот"""
         page = await self._ensure_page()

@@ -16,4 +16,9 @@ class PricingAgent(BaseAgent):
         )
 
     async def execute(self, task: dict) -> dict:
-        raise NotImplementedError("Расчёт ещё не реализован")
+        task_type = task.get("type", "unknown")
+        return {
+            "status": "not_implemented",
+            "message": f"Задача '{task_type}' для агента ценообразования ещё не реализована",
+            "task_type": task_type,
+        }

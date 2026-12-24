@@ -9,7 +9,7 @@ from app.config import settings
 from app.core.logger import get_logger
 
 logger = get_logger("tools.llm_pool")
-GEMINI_MODEL = "gemini-3.8-flash"
+GEMINI_MODEL = "gemini-1.5-flash"
 
 
 @dataclass
@@ -29,6 +29,7 @@ class LLMPool:
 
     def __init__(self):
         self._gemini_model = None
+        self._current_model: Optional[str] = None
         self._cache: dict[str, LLMResponse] = {}
         self._max_cache_size = 1000
         self._rate_limits: dict[str, float] = {}  # model -> last_request_time
@@ -150,7 +151,7 @@ class LLMPool:
         import httpx
 
         full_prompt = f"{system_prompt}\n\n{prompt}" if system_prompt else prompt
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
         body = {
             "contents": [{"parts": [{"text": full_prompt}]}],
             "generationConfig": {"maxOutputTokens": max(max_tokens, 8192)},
@@ -159,7 +160,11 @@ class LLMPool:
             r = await client.post(url, json=body, headers={"x-goog-api-key": settings.gemini_api_key})
         if r.status_code != 200:
             raise RuntimeError(f"Gemini {r.status_code}: {r.text[:300]}")
-        parts = r.json()["candidates"][0]["content"]["parts"]
+        data = r.json()
+        candidates = data.get("candidates", [])
+        if not candidates:
+            raise RuntimeError(f"Gemini вернул пустой список кандидатов: {data}")
+        parts = candidates[0]["content"]["parts"]
         return "".join(p.get("text", "") for p in parts)
 
     async def generate_seo_description(

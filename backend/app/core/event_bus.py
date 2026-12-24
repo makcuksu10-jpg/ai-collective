@@ -95,7 +95,8 @@ class EventBus:
             }
         }
         disconnected = []
-        for ws in self._websocket_connections:
+        # Итерируем по копии списка, чтобы избежать пропуска элементов при удалении
+        for ws in list(self._websocket_connections):
             try:
                 await ws.send_json(message)
             except Exception:
@@ -103,7 +104,8 @@ class EventBus:
 
         # Clean up disconnected
         for ws in disconnected:
-            self._websocket_connections.remove(ws)
+            if ws in self._websocket_connections:
+                self._websocket_connections.remove(ws)
 
     def register_ws(self, ws):
         """Зарегистрировать WebSocket подключение"""
