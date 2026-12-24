@@ -77,6 +77,11 @@ export function Dashboard() {
 
   return (
     <div className="space-y-6">
+      {(stats as any)?.error && (
+        <div className="rounded-lg border border-red-500/40 bg-red-900/20 p-3 text-sm text-red-300">
+          {(stats as any).error}
+        </div>
+      )}
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>

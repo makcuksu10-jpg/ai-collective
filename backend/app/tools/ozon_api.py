@@ -128,11 +128,12 @@ class OzonAPIClient:
 
     async def get_product_list(self, limit: int = 100, last_id: str = "") -> dict:
         """Список товаров"""
-        return await self._request("POST", "/v3/product/list", {
+        response = await self._request("POST", "/v3/product/list", {
             "filter": {},
             "last_id": last_id,
             "limit": limit,
         })
+        return response.get("result", response)
 
     async def get_product_info_list(self, product_ids: list[int] = None, offer_ids: list[str] = None, sku: list[int] = None) -> dict:
         """Карточки товаров (массово)"""
@@ -205,7 +206,7 @@ class OzonAPIClient:
         offset: int = 0,
     ) -> dict:
         """Отчеты аналитики"""
-        return await self._request("POST", "/v3/analytics/data", {
+        return await self._request("POST", "/v1/analytics/data", {
             "date_from": date_from,
             "date_to": date_to,
             "metrics": metrics,
