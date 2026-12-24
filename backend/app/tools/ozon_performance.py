@@ -137,12 +137,27 @@ class OzonPerformanceClient:
                             )
                         return result
 
-                result = await response.json()
+                # Получаем текст ответа
+                response_text = await response.text()
+                
+                # Пытаемся парсить JSON из текста
+                import json
+                try:
+                    result = json.loads(response_text) if response_text.strip() else {}
+                except json.JSONDecodeError:
+                    # Если не JSON, используем текст
+                    result = {"raw_response": response_text[:500]}
 
                 if response.status >= 400:
+                    error_msg = "Unknown error"
+                    if isinstance(result, dict):
+                        error_msg = result.get("message", "") or result.get("raw_response", str(result))[:200]
+                    else:
+                        error_msg = str(result)[:200]
+                    
                     raise OzonPerformanceAPIError(
                         response.status,
-                        result.get("message", "Unknown error"),
+                        error_msg,
                         result
                     )
 
@@ -159,11 +174,12 @@ class OzonPerformanceClient:
 
     async def get_campaigns(self, status: str = None, limit: int = 100) -> dict:
         """Получить список рекламных кампаний"""
-        params = {"limit": limit}
+        # Performance API использует POST для получения списка
+        payload = {"limit": limit}
         if status:
-            params["status"] = status
+            payload["status"] = status
         
-        return await self._request("GET", "/api/client/campaign/", params)
+        return await self._request("POST", "/api/client/campaign/list", payload)
 
     async def get_campaign_info(self, campaign_id: int) -> dict:
         """Получить информацию о кампании"""
@@ -239,8 +255,12 @@ class OzonPerformanceClient:
             # Пытаемся получить токен
             await self._get_access_token()
             
+            logger.info("✅ Токен получен успешно")
+            
             # Пытаемся получить список кампаний
             result = await self.get_campaigns(limit=1)
+            
+            logger.info(f"Ответ API: {list(result.keys()) if isinstance(result, dict) else type(result)}")
             
             return {
                 "success": True,
@@ -248,7 +268,7 @@ class OzonPerformanceClient:
                 "details": {
                     "token_valid": True,
                     "campaigns_accessible": True,
-                    "endpoint": "/api/client/campaign/"
+                    "endpoint": "/api/client/campaign/list"
                 }
             }
         except OzonPerformanceAPIError as e:

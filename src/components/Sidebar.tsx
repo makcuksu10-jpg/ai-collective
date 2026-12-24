@@ -2,14 +2,12 @@ import { useState } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import {
   LayoutDashboard, Bot, BarChart3, Settings, LogOut,
-  ChevronLeft, ChevronRight, Zap, Lock
+  ChevronLeft, ChevronRight, Zap, Lock, Package
 } from 'lucide-react';
 
-type Page = 'dashboard' | 'agents' | 'reports' | 'settings';
-
 interface SidebarProps {
-  currentPage: Page;
-  onPageChange: (page: Page) => void;
+  currentPage: string;
+  onPageChange: (page: string) => void;
 }
 
 export function Sidebar({ currentPage, onPageChange }: SidebarProps) {
@@ -17,10 +15,11 @@ export function Sidebar({ currentPage, onPageChange }: SidebarProps) {
   const activeCount = agents.filter(a => a.status === 'running').length;
 
   const navItems = [
-    { id: 'dashboard' as Page, icon: LayoutDashboard, label: 'Дашборд' },
-    { id: 'agents' as Page, icon: Bot, label: 'Агенты' },
-    { id: 'reports' as Page, icon: BarChart3, label: 'Отчёты' },
-    { id: 'settings' as Page, icon: Settings, label: 'Настройки' },
+    { id: 'dashboard', icon: LayoutDashboard, label: 'Дашборд' },
+    { id: 'agents', icon: Bot, label: 'Агенты' },
+    { id: 'products', icon: Package, label: 'Товары' },
+    { id: 'reports', icon: BarChart3, label: 'Отчёты' },
+    { id: 'settings', icon: Settings, label: 'Настройки' },
   ];
 
   return (

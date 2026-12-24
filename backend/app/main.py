@@ -75,6 +75,10 @@ app.include_router(reports.router, prefix="/api/reports", tags=["Reports"])
 from app.api.routes import settings as settings_router
 app.include_router(settings_router.router, prefix="/api/settings", tags=["Settings"])
 
+# Import products router
+from app.api.routes import products as products_router
+app.include_router(products_router.router, prefix="/api/products", tags=["Products"])
+
 # WebSocket
 app.add_api_websocket_route("/ws", websocket_endpoint)
 
