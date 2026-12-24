@@ -76,7 +76,7 @@ export function ProductsPage() {
                   <td className="px-3 py-2 max-w-xs truncate" title={p.name}>{p.name}</td>
                   <td className="px-3 py-2">{money(p.price)}</td>
                   <td className="px-3 py-2" title={p.action}>{money(p.action_price)}</td>
-                  <td className="px-3 py-2">{money(c.commission)}{c.estimated && ' *'}</td>
+                  <td className="px-3 py-2">{money(c.commission)} ({c.percent}%){c.estimated && ' *'}</td>
                   <td className="px-3 py-2">{money(c.logistics)}</td>
                   <td className="px-3 py-2">{money(c.other)}</td>
                   <td className="px-3 py-2">{money(c.expenses)}</td>
@@ -92,7 +92,7 @@ export function ProductsPage() {
         </table>
       </div>
       <p className="text-xs text-gray-500">
-        Показано {Math.min(limit, found.length)} из {found.length}. * — тариф категории не найден, комиссия условная (FBS 10%, FBO 8%).
+        Показано {Math.min(limit, found.length)} из {found.length}. * — Ozon не вернул комиссию, взято значение по умолчанию или из листа «Тарифы».
         {found.length > limit && <button onClick={() => setLimit(limit + 200)} className="ml-3 text-blue-400">Показать ещё</button>}
       </p>
     </div>

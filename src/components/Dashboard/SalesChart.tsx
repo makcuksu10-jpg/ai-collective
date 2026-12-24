@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 type Day = { date: string; revenue: number; orders: number };
 const moscowDate = (daysAgo: number) =>
@@ -48,9 +48,14 @@ export function SalesChart() {
             <BarChart data={days}>
               <CartesianGrid stroke="#1f2937" vertical={false} />
               <XAxis dataKey="date" stroke="#6b7280" fontSize={12} />
-              <YAxis stroke="#6b7280" fontSize={12} allowDecimals={false} />
-              <Tooltip contentStyle={{ background: '#111827', border: '1px solid #374151' }} cursor={{ fill: '#1f2937' }} />
-              <Bar dataKey="orders" name="Заказано, шт." fill="#8b5cf6" />
+              <YAxis yAxisId="qty" stroke="#8b5cf6" fontSize={12} allowDecimals={false} />
+              <YAxis yAxisId="rub" orientation="right" stroke="#22c55e" fontSize={12} width={80}
+                tickFormatter={(v) => `${Math.round(v / 1000)} тыс ₽`} />
+              <Tooltip contentStyle={{ background: '#111827', border: '1px solid #374151' }} cursor={{ fill: '#1f2937' }}
+                formatter={(v: number) => v.toLocaleString('ru-RU', { maximumFractionDigits: 0 })} />
+              <Legend />
+              <Bar yAxisId="qty" dataKey="orders" name="Заказано, шт." fill="#8b5cf6" />
+              <Bar yAxisId="rub" dataKey="revenue" name="Заказано, ₽" fill="#22c55e" />
             </BarChart>
           </ResponsiveContainer>
         </>

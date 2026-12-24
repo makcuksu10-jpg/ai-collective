@@ -56,20 +56,24 @@ def find_tariff(tariffs, category, kind):
         if found:
             return found
 
-def calculate(data, price, category, kind, volume, cost, scheme):
+def calculate(data, price, category, kind, volume, cost, scheme, api_percent=None):
     tariff = find_tariff(data["tariffs"], category, kind)
     band = 0 if price < 100 else 1 if price <= 300 else 2
     rate = tariff[scheme][band] if tariff else (0.10 if scheme == "fbs" else 0.08)
-    logistics = 0
+    if api_percent:
+        rate = api_percent / 100
+    logistics = None
     if data["logistics"]:
         row = next((x for x in data["logistics"] if volume <= x[0]), data["logistics"][-1])
         logistics = row[1] if price <= 300 else row[2]
+    known = logistics is not None
+    logistics = logistics or 0
     commission, other = price * rate, price * 0.01 + (55 if scheme == "fbs" else 25)
     expenses, tax = round(commission + logistics + other), price * 0.07
-    result = {"commission": round(commission), "logistics": round(logistics), "other": round(other),
+    result = {"commission": round(commission), "logistics": round(logistics) if known else None, "other": round(other),
               "expenses": expenses, "tax": round(tax, 2), "profit": None, "margin": None,
-              "estimated": not tariff}
-    if cost and data["logistics"] and data["tariffs"] and price > 0:
+              "estimated": not api_percent and not tariff, "percent": round(rate * 100, 1)}
+    if cost and known and (api_percent or tariff) and price > 0:
         profit = price - expenses - cost - tax
         result.update(profit=round(profit, 2), margin=round(profit / price * 100, 2))
     return result

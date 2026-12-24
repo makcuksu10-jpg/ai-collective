@@ -49,11 +49,23 @@ async def get_products():
             attrs = await ozon_api._request("POST", "/v4/product/info/attributes", {
                 "filter": {"product_id": batch, "visibility": "ALL"}, "limit": 100})
             for a in attrs.get("result", []):
-                volumes[a.get("id")] = economics.num(a.get("depth")) * economics.num(a.get("width")) * economics.num(a.get("height")) / 1e6
+                side = 10 if a.get("dimension_unit") == "cm" else 1  # в литры из мм или см
+                volumes[a.get("id")] = economics.num(a.get("depth")) * economics.num(a.get("width")) * economics.num(a.get("height")) * side ** 3 / 1e6
 
         stocks = {}
         for item in await pages(lambda m: ozon_api.get_stocks(limit=1000, cursor=m), "cursor"):
             stocks[item.get("offer_id")] = {x.get("type"): x.get("present", 0) for x in item.get("stocks", [])}
+
+        # комиссии по каждому товару из Ozon
+        commissions, cursor = {}, ""
+        while True:
+            page = await ozon_api._request("POST", "/v5/product/info/prices", {
+                "cursor": cursor, "filter": {"visibility": "ALL"}, "limit": 1000})
+            for x in page.get("items", []):
+                commissions[x.get("offer_id")] = x.get("commissions", {})
+            cursor = page.get("cursor", "")
+            if not cursor or len(page.get("items", [])) < 1000:
+                break
 
         categories, types = {}, {}
         def walk(nodes):
@@ -78,12 +90,13 @@ async def get_products():
             category = categories.get(p.get("description_category_id"), "")
             cost = data["costs"].get(str(p.get("sku"))) or data["costs"].get(offer)
             calc = {s: economics.calculate(data, action[1] if action else price, category,
-                    types.get(p.get("type_id"), ""), volumes.get(p.get("id"), 0), cost, s) for s in ("fbs", "fbo")}
+                    types.get(p.get("type_id"), ""), volumes.get(p.get("id"), 0), cost, s,
+                    commissions.get(offer, {}).get(f"sales_percent_{s}")) for s in ("fbs", "fbo")}
             products.append({"offer_id": offer, "name": p.get("name", ""), "price": price,
                              "action": action[0] if action else "", "action_price": action[1] if action else None,
                              "cost": cost, "stock": stocks.get(offer, {}), **calc})
-        if not data["tariffs"] or not data["logistics"]:
-            warnings.append("Загрузите Excel с листами «Тарифы», «Логистика», «Себестоимость»: без них прибыль не считается")
+        if not data["logistics"] or not data["costs"]:
+            warnings.append("Загрузите Excel с листами «Логистика» и «Себестоимость»: без них прибыль не считается")
         return {"products": products, "warnings": warnings}
     except Exception as e:
         logger.error(f"Error fetching products: {e}")
